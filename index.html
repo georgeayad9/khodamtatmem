@@ -12,6 +12,9 @@
 <link rel="manifest" href="manifest.json">
 <title>متابعة الخدام</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <style>
 :root{--bg:#f5f6f8;--card:#fff;--text:#1d1d1f;--muted:#8e8e93;--border:#e5e5ea;--seg:#e9ebef;--green:#1d6f42;--red:#d64545;--ok:#e3f6ea;--okt:#1b7a3e;--no:#fde7e7;--not:#b3261e;--warn:#fff1cc;--warnt:#8a5a00;--na:#e8f0fe;--nat:#2456a6;--nr:#f0f1f4;--nrt:#9a9ca3}
 @media (prefers-color-scheme: dark){:root{--bg:#000;--card:#1c1c1e;--text:#f2f2f7;--muted:#8e8e93;--border:#2c2c2e;--seg:#2c2c2e;--green:#2e9e5b;--red:#ff453a;--ok:#17381f;--okt:#6fe39a;--no:#3d1c1c;--not:#ff8a85;--warn:#3d3117;--warnt:#ffd27a;--na:#17253d;--nat:#8ab6ff;--nr:#2c2c2e;--nrt:#6e6e73}}
@@ -42,6 +45,11 @@ header.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:2px 0 10
 .panel{background:var(--card);border-radius:16px;padding:12px;margin-bottom:10px;display:flex;flex-direction:column;gap:8px}
 .card{background:var(--card);border-radius:18px;padding:12px;margin-bottom:10px}
 .card.alert{box-shadow:inset 3px 0 0 var(--red)}
+button.on{background:var(--green);color:#fff}
+.allgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.allsel{font-size:10px;color:var(--muted);display:flex;flex-direction:column;gap:2px}
+.allsel select{font-size:12px;padding:4px;width:100%}
+.mv{padding:1px 6px;font-size:10px;margin-top:3px}
 .card .head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
 .card .nm{font-size:16px;font-weight:600;cursor:pointer}
 .badge{display:inline-block;font-size:11px;font-weight:500;background:var(--no);color:var(--not);border-radius:999px;padding:2px 8px;margin-inline-start:6px}
@@ -130,28 +138,22 @@ input[type=number]{width:60px;padding:4px}
       </div>
       <button id="prevWk">السابق</button>
     </div>
-    <div class="seg">
-      <button id="vCards">كروت</button>
-      <button id="vTable">جدول</button>
-      <button id="vSum">المجاميع</button>
-    </div>
     <div class="toolrow">
       <input id="search" placeholder="ابحث باسم الخادم">
-      <select id="missSel"><option value="">كل الخدام</option><option value="any">ناقص أي حاجة</option><option value="eftqad">ناقص افتقاد</option><option value="tasbeha">ناقص تسبحة</option><option value="tanawol">ناقص تناول</option></select>
     </div>
     <div class="toolrow" style="justify-content:space-between">
       <span class="muted" id="count"></span>
-      <span class="bar"><button id="undoBtn">تراجع</button><button id="menuBtn">المزيد</button></span>
+      <span class="bar"><button id="leftBtn">المتبقي فقط</button><button id="vSum">المجاميع</button><button id="undoBtn">تراجع</button><button id="menuBtn">المزيد</button></span>
     </div>
     <div class="status" id="status">محفوظ على هذا الجهاز</div>
     <div id="menu" class="panel hidden">
       <div class="bar">
         <button id="editNames">تعديل الخدام</button>
-        <button id="orderBtn">ترتيب الخدام</button>
-        <button id="printWk">طباعة الأسبوع</button>
       </div>
       <div class="bar">
-        <button class="primary" id="pdfAll">PDF لكل الخدام</button>
+        <input type="month" id="monthSel">
+        <button class="primary" id="sendMonth">إرسال التتميم</button>
+        <button id="zipMonth">تحميل الكل PDF</button>
         <button class="primary" id="exp">تصدير إكسيل</button>
       </div>
       <div class="bar">
@@ -165,12 +167,8 @@ input[type=number]{width:60px;padding:4px}
       <div class="bar">
         <button id="addWk">أسبوع جديد</button>
         <button id="addWkCopy">أسبوع جديد بنفس الحالات</button>
+        <button id="addWkDate">أسبوع بتاريخ محدد</button>
         <button class="danger" id="delWk">حذف الأسبوع الحالي</button>
-      </div>
-      <div class="bar">
-        <label class="muted">من</label><input type="date" id="fromD">
-        <label class="muted">إلى</label><input type="date" id="toD">
-        <button id="clearF">مسح الفلتر</button>
       </div>
       <div class="bar">
         <button id="bkExp">نسخة احتياطية</button>
@@ -178,7 +176,6 @@ input[type=number]{width:60px;padding:4px}
         <input type="file" id="impFile" accept=".json,application/json" class="hidden">
       </div>
     </div>
-    <div id="orderPanel" class="panel hidden"></div>
   </header>
 
   <div id="cardsView"></div>
@@ -189,13 +186,7 @@ input[type=number]{width:60px;padding:4px}
 
   <div id="sumView" class="hidden"></div>
 
-  <div class="legend">
-    الحضور: رمادي = لم يسجل، حضور / تأخير / غياب / لا ينطبق.<br>
-    الدرس: رمادي = لم يسجل، تحضير / إلقاء / لا ينطبق / لم يتم.<br>
-    لو الحضور = غياب، الصلاة والدرس والاجتماع بتتحول لم يتم تلقائي. لو التناول = لم يتم، الشماس بيتحول لم يتم تلقائي.<br>
-    اضغط الزرار للتبديل، واضغط ضغطة طويلة (أو كليك يمين) عشان تختار من قائمة.<br>
-    لا ينطبق مش بتدخل في المجموع. "لم يسجل" بتتحسب صفر. الاعتراف مرة في الشهر. المجاميع بتجمع الأسابيع داخل الفلتر.
-  </div>
+  <div class="legend">اضغط الخانة للتبديل، واضغط مطوّل لاختيار من قائمة. اختيار "غياب" بيحوّل الصلاة والاجتماع والدرس لـ "لم يتم".</div>
 </div>
 
 <div id="report" class="hidden">
@@ -273,7 +264,8 @@ let inSetup = false;
 let cur = 0;
 let fromD = "", toD = "";
 let view = "cards";
-let missFilter = "";
+let leftOnly = false;
+let reportName = "";
 let undoStack = [];
 let prevSnap = "";
 
@@ -414,7 +406,9 @@ function setView(v){
   try { localStorage.setItem(VIEWKEY, v); } catch(e) {}
   render();
 }
-function defaultView(){
+function defaultView(){ return "main"; }
+function mainView(){ return matchMedia("(min-width:700px)").matches ? "table" : "cards"; }
+function _unusedDefaultView(){
   try { return localStorage.getItem(VIEWKEY) || (matchMedia("(min-width:700px)").matches ? "table" : "cards"); }
   catch(e) { return "cards"; }
 }
@@ -434,6 +428,7 @@ function showMain(){
   $("main").classList.remove("hidden");
 }
 function showReport(n){
+  reportName = n;
   const w = rangeWeeks();
   const t = totals(n);
   const rows = w.map(wk => {
@@ -450,7 +445,7 @@ function showReport(n){
   }).join("");
   const range = (fromD || toD) ? `من ${fromD || "البداية"} إلى ${toD || "النهاية"}` : "كل الأسابيع";
   $("reportBody").innerHTML =
-    `<h2>تقرير: ${esc(n)}</h2><p class="muted">${range}</p>` +
+    `<h2>تقرير: ${esc(n)}</h2><div class="bar" style="margin-bottom:8px"><label class="muted">من</label><input type="date" id="rFrom" value="${fromD}"><label class="muted">إلى</label><input type="date" id="rTo" value="${toD}"></div><p class="muted">${range}</p>` +
     `<div class="wrap"><table><thead><tr><th>التاريخ</th>${items.map(i=>`<th>${i.l}</th>`).join("")}<th>تليفون</th><th>زيارة</th><th>ملاحظات</th></tr></thead>` +
     `<tbody>${rows}<tr><th>الإجمالي</th>${sumCells}<td>${t.tel}</td><td>${t.visit}</td><td>${t.notes}</td></tr></tbody></table></div>` +
     `<h3 style="margin:14px 0 6px;font-size:16px;font-weight:500">حسب الشهر</h3>` +
@@ -468,7 +463,7 @@ function pct(x){ return x.due ? Math.round(x.ok / x.due * 100) + "%" : "—"; }
 function visibleServants(w){
   const q = $("search").value.trim();
   return S.servants.filter(n =>
-    (!q || n.includes(q)) && (!missFilter || (missFilter === "any" ? missing(n).length > 0 : missing(n).includes(WARN_KEYS.find(x => x.k === missFilter).l)))
+    (!leftOnly || unrecorded(w, n).length > 0) && (!q || n.includes(q))
   );
 }
 function render(){
@@ -483,22 +478,20 @@ function render(){
   const recCount = S.servants.filter(n => recorded(w, n)).length;
   const missCount = S.servants.filter(n => missing(n).length > 0).length;
   $("count").textContent = `مسجّل: ${recCount} من ${S.servants.length} · ناقص: ${missCount}`;
-  $("fromD").value = fromD;
-  $("toD").value = toD;
   $("delSel").innerHTML = S.servants.map(n => `<option>${esc(n)}</option>`).join("");
-  $("missSel").value = missFilter;
   $("undoBtn").disabled = !undoStack.length;
 
-  ["vCards","vTable","vSum"].forEach(id => $(id).classList.remove("on"));
-  $({cards:"vCards", table:"vTable", sum:"vSum"}[view]).classList.add("on");
-  $("cardsView").classList.toggle("hidden", view !== "cards");
-  $("tableView").classList.toggle("hidden", view !== "table");
-  $("sumView").classList.toggle("hidden", view !== "sum");
+  const mv = mainView();
+  const sum = view === "sum";
+  $("vSum").classList.toggle("on", sum);
+  $("leftBtn").classList.toggle("on", leftOnly);
+  $("cardsView").classList.toggle("hidden", sum || mv !== "cards");
+  $("tableView").classList.toggle("hidden", sum || mv !== "table");
+  $("sumView").classList.toggle("hidden", !sum);
 
-  if (view === "cards") renderCards(w, list);
-  if (view === "table") renderTable(w, list);
-  if (view === "sum") renderSum(list);
-  if (!$("orderPanel").classList.contains("hidden")) renderOrder();
+  if (sum) renderSum(list);
+  else if (mv === "cards") renderCards(w, list);
+  else renderTable(w, list);
 }
 
 const ST = {
@@ -510,11 +503,15 @@ function tileOf(label){ return ST[label] || ["nr","·"]; }
 
 function renderCards(w, list){
   if (!list.length) { $("cardsView").innerHTML = '<p class="muted">ما فيش خدام مطابقين.</p>'; return; }
-  $("cardsView").innerHTML = list.map(n => {
+  const allCard = `<div class="card allcard"><div class="head"><span class="nm">للكل</span></div><div class="allgrid">` +
+    items.map(i => `<label class="allsel">${i.l}<select data-all="${i.k}"><option value="">—</option>` +
+      i.s.map((s, idx) => `<option value="${idx}">${s.t}</option>`).join("") + `</select></label>`).join("") +
+    `</div></div>`;
+  $("cardsView").innerHTML = allCard + list.map(n => {
     const r = rec(w, n);
     const miss = missing(n);
     const un = unrecorded(w, n);
-    const tiles = items.map(i => {
+    const tiles = items.filter(i => !leftOnly || r[i.k] === 0).map(i => {
       const [cls, icon] = tileOf(i.s[r[i.k]].t);
       return `<button class="tile ${cls}" data-n="${esc(n)}" data-k="${i.k}"><b>${icon}</b><i>${i.l}</i></button>`;
     }).join("");
@@ -549,7 +546,8 @@ function renderTable(w, list){
       const [cls, icon] = tileOf(label);
       return `<td><button class="dot ${cls}" data-n="${esc(n)}" data-k="${i.k}" title="${i.l}: ${label}">${icon}</button></td>`;
     }).join("");
-    return `<tr><td class="sticky nm" data-n="${esc(n)}">${esc(n)}</td>${cells}
+    const pos = S.servants.indexOf(n);
+    return `<tr><td class="sticky"><span class="nm" data-n="${esc(n)}">${esc(n)}</span><br><button class="mv" data-move="up" data-i="${pos}" ${pos===0?"disabled":""}>▲</button><button class="mv" data-move="down" data-i="${pos}" ${pos===S.servants.length-1?"disabled":""}>▼</button></td>${cells}
       <td><input type="number" min="0" value="${r.tel}" data-n="${esc(n)}" data-k="tel"></td>
       <td><input type="number" min="0" value="${r.visit}" data-n="${esc(n)}" data-k="visit"></td>
       <td><input value="${esc(r.note)}" data-n="${esc(n)}" data-k="note" style="width:120px"></td></tr>`;
@@ -570,15 +568,6 @@ function renderSum(list){
     return `<div class="sumc"><div class="h"><span class="nm" data-n="${esc(n)}">${esc(n)}</span>${badge}</div>${lines}
       <div class="sumstats">تليفون ${t.tel} · زيارة ${t.visit} · ملاحظات ${t.notes}</div></div>`;
   }).join("");
-}
-
-function renderOrder(){
-  $("orderPanel").innerHTML = '<b style="font-weight:500">ترتيب الخدام</b>' +
-    S.servants.map((n, i) =>
-      `<div class="orow"><span>${esc(n)}</span><span class="bar">` +
-      `<button data-move="up" data-i="${i}" ${i===0?"disabled":""}>▲</button>` +
-      `<button data-move="down" data-i="${i}" ${i===S.servants.length-1?"disabled":""}>▼</button></span></div>`
-    ).join("");
 }
 
 function addNote(n){
@@ -644,6 +633,8 @@ document.addEventListener("click", e => {
     if (touched.length) toast("اتحوّلت تلقائي: " + touched.join("، "));
     return;
   }
+  const snd = e.target.closest("[data-send]");
+  if (snd) { closePicker(); sendMonth(snd.dataset.send); return; }
   if (e.target.closest("#pickCancel") || e.target.id === "picker") { closePicker(); return; }
   const mv = e.target.closest("[data-move]");
   if (mv) {
@@ -667,6 +658,7 @@ document.addEventListener("click", e => {
 
 document.addEventListener("change", e => {
   const t = e.target;
+  if (t.id === "rFrom" || t.id === "rTo") { if (t.id === "rFrom") fromD = t.value; else toD = t.value; showReport(reportName); return; }
   if (t.dataset.all) {
     if (t.value === "") return;
     const k = t.dataset.all;
@@ -804,12 +796,6 @@ $("delBtn").onclick = () => {
   delete S.notes[name];
   changed();
 };
-$("orderBtn").onclick = () => {
-  closeMenu();
-  $("orderPanel").classList.toggle("hidden");
-  renderOrder();
-};
-
 /* ---------- weeks ---------- */
 $("prevWk").onclick = () => { if (cur > 0) { cur--; render(); } };
 $("nextWk").onclick = () => { if (cur < S.weeks.length - 1) { cur++; render(); } };
@@ -820,9 +806,15 @@ $("wkDate").onchange = e => {
   cur = S.weeks.indexOf(w);
   changed();
 };
-function newWeek(copy){
+function addWeekOnDate(){
+  const d = (prompt("تاريخ الأسبوع (مثال: 2026-11-22)", today()) || "").trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { alert("التاريخ لازم يكون بالشكل ده: 2026-11-22"); return; }
+  if (S.weeks.some(w => w.date === d)) { alert("الأسبوع ده موجود بالفعل"); return; }
+  newWeek(false, d);
+}
+function newWeek(copy, date){
   const last = S.weeks[S.weeks.length - 1];
-  const nw = {date: addDays(last.date, 7), rec: {}};
+  const nw = {date: date || addDays(last.date, 7), rec: {}};
   if (copy) S.servants.forEach(n => {
     const src = rec(last, n), dst = blank();
     items.forEach(i => dst[i.k] = src[i.k]);
@@ -837,6 +829,7 @@ function newWeek(copy){
 }
 $("addWk").onclick = () => newWeek(false);
 $("addWkCopy").onclick = () => newWeek(true);
+$("addWkDate").onclick = () => { closeMenu(); addWeekOnDate(); };
 $("delWk").onclick = () => {
   if (S.weeks.length <= 1) { alert("لازم يفضل أسبوع واحد على الأقل"); return; }
   if (!confirm(`هتحذف الأسبوع ${cur+1} (${S.weeks[cur].date}) بكل بياناته؟`)) return;
@@ -847,76 +840,101 @@ $("delWk").onclick = () => {
 };
 
 /* ---------- view, menu, search, filters, undo ---------- */
-$("vCards").onclick = () => setView("cards");
-$("vTable").onclick = () => setView("table");
-$("vSum").onclick = () => setView("sum");
-$("missSel").onchange = e => { missFilter = e.target.value; render(); };
+$("vSum").onclick = () => setView(view === "sum" ? "main" : "sum");
+$("leftBtn").onclick = () => { leftOnly = !leftOnly; render(); };
+window.addEventListener("resize", () => render());
 $("undoBtn").onclick = undo;
 $("menuBtn").onclick = () => $("menu").classList.toggle("hidden");
 $("search").oninput = () => render();
-$("fromD").onchange = e => { fromD = e.target.value; render(); };
-$("toD").onchange = e => { toD = e.target.value; render(); };
-$("clearF").onclick = () => { fromD = ""; toD = ""; render(); };
 
-$("backRep").onclick = () => { showMain(); render(); };
+$("backRep").onclick = () => { fromD = ""; toD = ""; showMain(); render(); };
 $("printRep").onclick = () => {
   $("printArea").innerHTML = `<div class="sheet"><div class="inner">${$("reportBody").innerHTML}</div></div>`;
   window.print();
 };
 
-/* ---------- PDF: one landscape page per servant, black and white ---------- */
-function buildSheets(list){
-  const w = rangeWeeks();
-  const range = (fromD || toD) ? `من ${fromD || "البداية"} إلى ${toD || "النهاية"}` : "كل الأسابيع";
-  $("printArea").innerHTML = list.map(n => {
-    const tt = totals(n);
-    const head = '<tr><th>الأسبوع</th>' + items.map(i => `<th>${i.l}</th>`).join("") +
-      '<th>تليفون</th><th>زيارة</th><th>ملاحظات</th></tr>';
-    const rows = w.map((wk, idx) => {
-      const r = rec(wk, n);
-      const cells = items.map(i => `<td>${i.s[r[i.k]].t}</td>`).join("");
-      return `<tr><th>${idx+1}<br><small>${esc(wk.date)}</small></th>${cells}` +
-        `<td>${r.tel}</td><td>${r.visit}</td><td>${esc(r.note)}</td></tr>`;
-    }).join("");
-    const totRow = '<tr class="tot"><th>المجموع</th>' +
-      items.map(i => `<td>${tt[i.k].ok} من ${tt[i.k].due}</td>`).join("") +
-      `<td>${tt.tel}</td><td>${tt.visit}</td><td>${tt.notes}</td></tr>`;
-    return `<div class="sheet"><div class="inner">
-      <h2>${esc(n)}</h2><p class="sub">${range}</p>
-      <table><thead>${head}</thead><tbody>${rows}${totRow}</tbody></table>
-    </div></div>`;
-  }).join("");
-}
-function exportPdf(list){
-  if (!list.length) { alert("ما فيش خدام"); return; }
-  buildSheets(list);
-  const pa = $("printArea");
-  // measure off-screen at the printable size, then shrink any sheet that overflows
-  pa.style.cssText = "display:block;position:absolute;left:-10000px;top:0;width:281mm";
-  const availW = 281 * 3.7795;
-  const availH = 194 * 3.7795;
-  pa.querySelectorAll(".inner").forEach(el => {
-    el.style.zoom = "";
-    const s = Math.min(1, availW / el.scrollWidth, availH / el.offsetHeight);
-    if (s < 1) el.style.zoom = s.toFixed(3);
-  });
-  pa.style.cssText = "";
-  window.print();
-}
-$("pdfAll").onclick = () => { closeMenu(); exportPdf(S.servants); };
-$("printWk").onclick = () => {
-  const w = S.weeks[cur];
-  const head = '<tr><th>اسم الخادم</th>' + items.map(i=>`<th>${i.l}</th>`).join("") + '<th>تليفون</th><th>زيارة</th><th>ملاحظات</th></tr>';
-  const rows = S.servants.map(n => {
-    const r = rec(w, n);
-    return `<tr><td style="text-align:right">${esc(n)}</td>` +
-      items.map(i => `<td>${i.s[r[i.k]].t}</td>`).join("") +
+/* ---------- monthly sheet per servant (PDF) ---------- */
+function monthWeeks(m){ return S.weeks.filter(w => w.date.slice(0, 7) === m); }
+function sheetHtml(n, weeks, m){
+  const t = totals(n, weeks);
+  const head = '<tr><th>التاريخ</th>' + items.map(i => `<th>${i.l}</th>`).join("") + '<th>تليفون</th><th>زيارة</th><th>ملاحظات</th></tr>';
+  const rows = weeks.map(wk => {
+    const r = rec(wk, n);
+    return `<tr><th>${esc(wk.date)}</th>` + items.map(i => `<td>${i.s[r[i.k]].t}</td>`).join("") +
       `<td>${r.tel}</td><td>${r.visit}</td><td>${esc(r.note)}</td></tr>`;
   }).join("");
-  $("printArea").innerHTML = `<div class="sheet"><div class="inner"><h2>متابعة الأسبوع ${cur+1} — ${esc(w.date)}</h2><table><thead>${head}</thead><tbody>${rows}</tbody></table></div></div>`;
-  closeMenu();
-  window.print();
-};
+  const totRow = '<tr><th>المجموع</th>' + items.map(i => `<td>${t[i.k].ok} من ${t[i.k].due}</td>`).join("") +
+    `<td>${t.tel}</td><td>${t.visit}</td><td>${t.notes}</td></tr>`;
+  return `<div style="direction:rtl;background:#fff;color:#000;font-family:Tahoma,Arial,sans-serif;padding:18px;width:1100px">
+    <style>table{border-collapse:collapse;width:100%} th,td{border:1px solid #000;padding:4px;font-size:12px;text-align:center;color:#000;background:#fff}</style>
+    <h2 style="text-align:center;margin:0 0 4px">${esc(n)}</h2>
+    <p style="text-align:center;margin:0 0 10px">تتميم شهر ${m}</p>
+    <table><thead>${head}</thead><tbody>${rows}${totRow}</tbody></table></div>`;
+}
+async function monthPdfBlob(n, m){
+  const box = document.createElement("div");
+  box.style.cssText = "position:fixed;left:-20000px;top:0";
+  box.innerHTML = sheetHtml(n, monthWeeks(m), m);
+  document.body.appendChild(box);
+  try {
+    const canvas = await html2canvas(box.firstElementChild, {scale: 2, backgroundColor: "#ffffff"});
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({orientation: "landscape", unit: "mm", format: "a4"});
+    const pw = 297, ph = 210, mg = 8;
+    const ratio = Math.min((pw - 2*mg) / canvas.width, (ph - 2*mg) / canvas.height);
+    const w = canvas.width * ratio, h = canvas.height * ratio;
+    pdf.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", (pw - w) / 2, (ph - h) / 2, w, h);
+    return pdf.output("blob");
+  } finally { box.remove(); }
+}
+function monthChosen(){
+  const m = $("monthSel").value;
+  if (!m) { alert("اختار الشهر الأول"); return null; }
+  if (!monthWeeks(m).length) { alert("مفيش أسابيع في الشهر ده"); return null; }
+  return m;
+}
+async function sendMonth(n){
+  const m = monthChosen(); if (!m) return;
+  setStatus("جاري تجهيز PDF لـ " + n + "...");
+  const blob = await monthPdfBlob(n, m);
+  const name = `تتميم ${n} - ${m}.pdf`;
+  setStatus("محفوظ على الجهاز");
+  const file = new File([blob], name, {type: "application/pdf"});
+  if (navigator.canShare && navigator.canShare({files: [file]})) {
+    try { await navigator.share({files: [file], title: name}); return; }
+    catch(e) { if (e.name === "AbortError") return; }
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+function openSendList(){
+  const m = monthChosen(); if (!m) return;
+  $("pickerBox").innerHTML = `<b style="font-weight:500">إرسال تتميم ${m}</b>` +
+    S.servants.map(n => `<button class="sendrow" data-send="${esc(n)}">📤 ${esc(n)}</button>`).join("") +
+    `<button id="pickCancel">إغلاق</button>`;
+  $("picker").classList.remove("hidden");
+}
+async function zipMonth(){
+  const m = monthChosen(); if (!m) return;
+  if (typeof JSZip === "undefined") { alert("لازم يكون فيه نت أول مرة عشان نحمّل مكتبة الضغط"); return; }
+  const zip = new JSZip();
+  for (const n of S.servants) {
+    setStatus("جاري تجهيز " + n + "...");
+    zip.file(`تتميم ${n} - ${m}.pdf`, await monthPdfBlob(n, m));
+  }
+  const blob = await zip.generateAsync({type: "blob"});
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `تتميم_شهر_${m}.zip`;
+  a.click();
+  setStatus("محفوظ على الجهاز");
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+$("sendMonth").onclick = () => { closeMenu(); openSendList(); };
+$("zipMonth").onclick = () => { closeMenu(); zipMonth(); };
 
 /* ---------- backup, import (merge or replace) ---------- */
 $("bkExp").onclick = () => {
@@ -994,6 +1012,7 @@ window.addEventListener("beforeunload", e => {
 load();
 ensureState();
 view = defaultView();
+$("monthSel").value = today().slice(0, 7);
 cur = S.weeks.length - 1;
 prevSnap = JSON.stringify(S);
 if (S.servants.length) { showMain(); render(); } else { showSetup(); }
