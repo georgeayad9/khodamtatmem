@@ -50,6 +50,12 @@ button.on{background:var(--green);color:#fff}
 .allsel{font-size:10px;color:var(--muted);display:flex;flex-direction:column;gap:2px}
 .allsel select{font-size:12px;padding:4px;width:100%}
 .mv{padding:1px 6px;font-size:10px;margin-top:3px}
+#thT tr:first-child th{position:sticky;top:var(--hdrH,0px);z-index:3;background:var(--bg);box-shadow:0 2px 0 var(--border)}
+#thT tr:first-child th.sticky{z-index:4}
+.sendrow{display:flex;gap:6px;align-items:center;margin:6px 0}
+.sendrow .sname{flex:1;font-size:14px}
+.sendrow input{width:130px;font-size:14px;padding:6px}
+.sendrow button{padding:6px 10px}
 .card .head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
 .card .nm{font-size:16px;font-weight:600;cursor:pointer}
 .badge{display:inline-block;font-size:11px;font-weight:500;background:var(--no);color:var(--not);border-radius:999px;padding:2px 8px;margin-inline-start:6px}
@@ -180,7 +186,7 @@ input[type=number]{width:60px;padding:4px}
 
   <div id="cardsView"></div>
 
-  <div id="tableView" class="wrap hidden">
+  <div id="tableView" class="hidden">
     <table><thead id="thT"></thead><tbody id="rows"></tbody></table>
   </div>
 
@@ -296,6 +302,7 @@ function ensureState(){
   if (!Array.isArray(S.servants)) S.servants = [];
   if (!Array.isArray(S.weeks)) S.weeks = [];
   if (!S.notes || typeof S.notes !== "object") S.notes = {};
+  if (!S.phones || typeof S.phones !== "object") S.phones = {};
   if (!S.weeks.length) S.weeks.push({date: today(), rec: {}});
   S.weeks.sort(byDate);
   S.weeks.forEach(w => {
@@ -433,8 +440,15 @@ function showReport(n){
   const t = totals(n);
   const rows = w.map(wk => {
     const r = rec(wk, n);
-    return `<tr><td>${esc(wk.date)}</td>` + items.map(i => `<td>${i.s[r[i.k]].t}</td>`).join("") +
-      `<td>${r.tel}</td><td>${r.visit}</td><td>${esc(r.note)}</td></tr>`;
+    const cells = items.map(i => {
+      const label = i.s[r[i.k]].t;
+      const [cls, icon] = tileOf(label);
+      return `<td><button class="dot ${cls}" data-n="${esc(n)}" data-k="${i.k}" data-wd="${esc(wk.date)}" title="${i.l}: ${label}">${icon}</button></td>`;
+    }).join("");
+    return `<tr><th>${esc(wk.date)}</th>${cells}` +
+      `<td><input type="number" min="0" value="${r.tel}" data-n="${esc(n)}" data-k="tel" data-wd="${esc(wk.date)}" style="width:56px"></td>` +
+      `<td><input type="number" min="0" value="${r.visit}" data-n="${esc(n)}" data-k="visit" data-wd="${esc(wk.date)}" style="width:56px"></td>` +
+      `<td><input value="${esc(r.note)}" data-n="${esc(n)}" data-k="note" data-wd="${esc(wk.date)}" style="width:120px"></td></tr>`;
   }).join("");
   const sumCells = items.map(i => `<td><b>${t[i.k].ok} من ${t[i.k].due}</b><br><small>${pct(t[i.k])}</small></td>`).join("");
   const months = {};
@@ -445,7 +459,7 @@ function showReport(n){
   }).join("");
   const range = (fromD || toD) ? `من ${fromD || "البداية"} إلى ${toD || "النهاية"}` : "كل الأسابيع";
   $("reportBody").innerHTML =
-    `<h2>تقرير: ${esc(n)}</h2><div class="bar" style="margin-bottom:8px"><label class="muted">من</label><input type="date" id="rFrom" value="${fromD}"><label class="muted">إلى</label><input type="date" id="rTo" value="${toD}"></div><p class="muted">${range}</p>` +
+    `<h2>صفحة الخادم: ${esc(n)}</h2><div class="bar" style="margin-bottom:8px"><label class="muted">من</label><input type="date" id="rFrom" value="${fromD}"><label class="muted">إلى</label><input type="date" id="rTo" value="${toD}"></div><p class="muted">${range}</p>` +
     `<div class="wrap"><table><thead><tr><th>التاريخ</th>${items.map(i=>`<th>${i.l}</th>`).join("")}<th>تليفون</th><th>زيارة</th><th>ملاحظات</th></tr></thead>` +
     `<tbody>${rows}<tr><th>الإجمالي</th>${sumCells}<td>${t.tel}</td><td>${t.visit}</td><td>${t.notes}</td></tr></tbody></table></div>` +
     `<h3 style="margin:14px 0 6px;font-size:16px;font-weight:500">حسب الشهر</h3>` +
@@ -492,6 +506,7 @@ function render(){
   if (sum) renderSum(list);
   else if (mv === "cards") renderCards(w, list);
   else renderTable(w, list);
+  if (!$("report").classList.contains("hidden")) showReport(reportName);
 }
 
 const ST = {
@@ -578,14 +593,14 @@ function addNote(n){
 }
 
 /* ---------- picker (long press or right click) ---------- */
-function openPicker(n, k){
-  const w = S.weeks[cur];
+function openPicker(n, k, wd){
+  const w = weekFor(wd);
   const it = items.find(i => i.k === k);
   const curVal = rec(w, n)[k];
   $("pickerBox").innerHTML =
     `<b style="font-weight:500">${esc(n)} — ${it.l}</b>` +
     `<div class="opts">${it.s.map((s, idx) =>
-      `<button class="opt ${tileOf(s.t)[0]}${idx===curVal?" cur":""}" data-pick="${idx}" data-n="${esc(n)}" data-k="${k}">${tileOf(s.t)[1]} ${s.t}</button>`
+      `<button class="opt ${tileOf(s.t)[0]}${idx===curVal?" cur":""}" data-pick="${idx}" data-n="${esc(n)}" data-k="${k}" data-wd="${esc(wd || "")}">${tileOf(s.t)[1]} ${s.t}</button>`
     ).join("")}</div>` +
     `<button id="pickCancel">إلغاء</button>`;
   $("picker").classList.remove("hidden");
@@ -593,8 +608,9 @@ function openPicker(n, k){
 function closePicker(){ $("picker").classList.add("hidden"); }
 
 /* ---------- taps and changes ---------- */
-function tapState(n, k){
-  const w = S.weeks[cur];
+function weekFor(wd){ return (wd && S.weeks.find(x => x.date === wd)) || S.weeks[cur]; }
+function tapState(n, k, wd){
+  const w = weekFor(wd);
   const r = rec(w, n);
   const it = items.find(i => i.k === k);
   r[k] = (r[k] + 1) % it.s.length;
@@ -608,7 +624,7 @@ document.addEventListener("pointerdown", e => {
   const b = e.target.closest("button[data-k][data-n]");
   if (!b) return;
   longFired = false;
-  pressTimer = setTimeout(() => { longFired = true; openPicker(b.dataset.n, b.dataset.k); }, 500);
+  pressTimer = setTimeout(() => { longFired = true; openPicker(b.dataset.n, b.dataset.k, b.dataset.wd); }, 500);
 });
 ["pointerup","pointerleave","pointercancel"].forEach(ev =>
   document.addEventListener(ev, () => clearTimeout(pressTimer))
@@ -617,13 +633,13 @@ document.addEventListener("contextmenu", e => {
   const b = e.target.closest("button[data-k][data-n]");
   if (!b) return;
   e.preventDefault();
-  openPicker(b.dataset.n, b.dataset.k);
+  openPicker(b.dataset.n, b.dataset.k, b.dataset.wd);
 });
 
 document.addEventListener("click", e => {
   const pick = e.target.closest("[data-pick]");
   if (pick) {
-    const w = S.weeks[cur];
+    const w = weekFor(pick.dataset.wd);
     const r = rec(w, pick.dataset.n);
     const idx = +pick.dataset.pick;
     r[pick.dataset.k] = idx;
@@ -635,6 +651,8 @@ document.addEventListener("click", e => {
   }
   const snd = e.target.closest("[data-send]");
   if (snd) { closePicker(); sendMonth(snd.dataset.send); return; }
+  const chat = e.target.closest("[data-chat]");
+  if (chat) { closePicker(); chatFor(chat.dataset.chat); return; }
   if (e.target.closest("#pickCancel") || e.target.id === "picker") { closePicker(); return; }
   const mv = e.target.closest("[data-move]");
   if (mv) {
@@ -652,12 +670,20 @@ document.addEventListener("click", e => {
   const b = e.target.closest("button[data-k][data-n]");
   if (b) {
     if (longFired) { longFired = false; return; }
-    tapState(b.dataset.n, b.dataset.k);
+    tapState(b.dataset.n, b.dataset.k, b.dataset.wd);
   }
 });
 
 document.addEventListener("change", e => {
   const t = e.target;
+  if (t.dataset.phone) {
+    let d = t.value.replace(/\D/g, "");
+    if (d.startsWith("0")) d = "20" + d.slice(1);
+    S.phones = S.phones || {};
+    S.phones[t.dataset.phone] = d;
+    save(); markDirty();
+    return;
+  }
   if (t.id === "rFrom" || t.id === "rTo") { if (t.id === "rFrom") fromD = t.value; else toD = t.value; showReport(reportName); return; }
   if (t.dataset.all) {
     if (t.value === "") return;
@@ -676,9 +702,18 @@ document.addEventListener("change", e => {
     return;
   }
   if (t.dataset.n && t.dataset.k) {
-    const r = rec(S.weeks[cur], t.dataset.n);
-    r[t.dataset.k] = t.dataset.k === "note" ? t.value : (+t.value || 0);
+    const k = t.dataset.k;
+    const r = rec(weekFor(t.dataset.wd), t.dataset.n);
+    r[k] = k === "note" ? t.value : (+t.value || 0);
+    // writing a phone or visit count means the servant was visited
+    let auto = "";
+    const doneIdx = idxOf("eftqad", "تم");
+    if ((k === "tel" || k === "visit") && r[k] > 0 && r.eftqad !== doneIdx) {
+      r.eftqad = doneIdx;
+      auto = "اتسجّل الافتقاد تلقائي";
+    }
     changed();
+    if (auto) toast(auto);
   }
 });
 
@@ -794,6 +829,7 @@ $("delBtn").onclick = () => {
   S.servants = S.servants.filter(n => n !== name);
   S.weeks.forEach(w => { delete w.rec[name]; });
   delete S.notes[name];
+  delete S.phones[name];
   changed();
 };
 /* ---------- weeks ---------- */
@@ -842,7 +878,12 @@ $("delWk").onclick = () => {
 /* ---------- view, menu, search, filters, undo ---------- */
 $("vSum").onclick = () => setView(view === "sum" ? "main" : "sum");
 $("leftBtn").onclick = () => { leftOnly = !leftOnly; render(); };
-window.addEventListener("resize", () => render());
+window.addEventListener("resize", () => { setHdrOffset(); render(); });
+// keeps the table's first row stuck under the top bar while scrolling
+function setHdrOffset(){
+  document.documentElement.style.setProperty("--hdrH", document.querySelector("header.top").offsetHeight + "px");
+}
+if (window.ResizeObserver) new ResizeObserver(setHdrOffset).observe(document.querySelector("header.top"));
 $("undoBtn").onclick = undo;
 $("menuBtn").onclick = () => $("menu").classList.toggle("hidden");
 $("search").oninput = () => render();
@@ -897,7 +938,7 @@ async function sendMonth(n){
   const m = monthChosen(); if (!m) return;
   setStatus("جاري تجهيز PDF لـ " + n + "...");
   const blob = await monthPdfBlob(n, m);
-  const name = `تتميم ${n} - ${m}.pdf`;
+  const name = fileNameFor(n, m);
   setStatus("محفوظ على الجهاز");
   const file = new File([blob], name, {type: "application/pdf"});
   if (navigator.canShare && navigator.canShare({files: [file]})) {
@@ -910,12 +951,35 @@ async function sendMonth(n){
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
+function fileNameFor(n, m){ return `tatbeeq-${m}-${S.servants.indexOf(n) + 1}.pdf`; }
+function downloadBlob(blob, name){
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
 function openSendList(){
   const m = monthChosen(); if (!m) return;
+  const phones = S.phones || {};
   $("pickerBox").innerHTML = `<b style="font-weight:500">إرسال تتميم ${m}</b>` +
-    S.servants.map(n => `<button class="sendrow" data-send="${esc(n)}">📤 ${esc(n)}</button>`).join("") +
+    S.servants.map(n => `<div class="sendrow"><span class="sname">${esc(n)}</span>` +
+      `<input type="tel" inputmode="tel" placeholder="الرقم" value="${esc(phones[n] || "")}" data-phone="${esc(n)}">` +
+      `<button data-send="${esc(n)}" title="مشاركة">📤</button><button data-chat="${esc(n)}" title="فتح المحادثة">💬</button></div>`).join("") +
     `<button id="pickCancel">إغلاق</button>`;
   $("picker").classList.remove("hidden");
+}
+// opens the servant's WhatsApp chat straight away and saves the PDF to Files to attach
+function chatFor(n){
+  const m = monthChosen(); if (!m) return;
+  const num = (S.phones || {})[n];
+  if (!num) { alert("اكتب رقم " + n + " الأول"); return; }
+  window.open("https://wa.me/" + num, "_blank");
+  setStatus("جاري تجهيز PDF لـ " + n + "...");
+  monthPdfBlob(n, m).then(blob => {
+    setStatus("محفوظ على الجهاز");
+    downloadBlob(blob, fileNameFor(n, m));
+  });
 }
 async function zipMonth(){
   const m = monthChosen(); if (!m) return;
