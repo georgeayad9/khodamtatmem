@@ -683,10 +683,8 @@ document.addEventListener("click", e => {
     return;
   }
   if (e.target.closest("#saveAllPdf")) { closePicker(); zipMonth(); return; }
-  const snd = e.target.closest("[data-send]");
-  if (snd) { closePicker(); sendMonth(snd.dataset.send); return; }
-  const chat = e.target.closest("[data-chat]");
-  if (chat) { closePicker(); chatFor(chat.dataset.chat); return; }
+  const cp = e.target.closest("[data-copy]");
+  if (cp) { closePicker(); copySheetImage(cp.dataset.copy); return; }
   if (e.target.closest("#pickCancel") || e.target.id === "picker") { closePicker(); return; }
   const mv = e.target.closest("[data-move]");
   if (mv) {
@@ -717,14 +715,6 @@ document.addEventListener("change", e => {
     S.sent[m][t.dataset.sent] = t.checked;
     save(); markDirty();
     openSendList();
-    return;
-  }
-  if (t.dataset.phone) {
-    let d = t.value.replace(/\D/g, "");
-    if (d.startsWith("0")) d = "20" + d.slice(1);
-    S.phones = S.phones || {};
-    S.phones[t.dataset.phone] = d;
-    save(); markDirty();
     return;
   }
   if (t.id === "rFrom" || t.id === "rTo") { if (t.id === "rFrom") fromD = t.value; else toD = t.value; showReport(reportName); return; }
@@ -941,8 +931,6 @@ $("printRep").onclick = () => {
 const AR_MONTHS = ["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
 function arMonth(m){ return AR_MONTHS[+m.slice(5, 7) - 1]; }
 function yearOf(m){ return m.slice(0, 4); }
-// the text that goes with each servant's PDF: تتميم- اسم الخادم- لشهر -اسم الشهر-رقم السنة
-function waText(n, m){ return `تتميم- ${n}- لشهر -${arMonth(m)}-${yearOf(m)}`; }
 function monthWeeks(m){ return S.weeks.filter(w => w.date.slice(0, 7) === m); }
 function sheetHtml(n, weeks, m){
   const t = totals(n, weeks);
@@ -982,14 +970,31 @@ function monthChosen(){
   if (!monthWeeks(m).length) { alert("مفيش أسابيع في الشهر ده"); return null; }
   return m;
 }
-// saves the servant's PDF to the device; attaching it in WhatsApp is done by hand (📎)
-async function sendMonth(n){
+// picture of the servant's month table (same layout as the PDF), as PNG
+async function sheetImageBlob(n, m){
+  const box = document.createElement("div");
+  box.style.cssText = "position:fixed;left:-20000px;top:0";
+  box.innerHTML = sheetHtml(n, monthWeeks(m), m);
+  document.body.appendChild(box);
+  try {
+    const canvas = await html2canvas(box.firstElementChild, {scale: 2, backgroundColor: "#ffffff"});
+    return await new Promise(res => canvas.toBlob(res, "image/png"));
+  } finally { box.remove(); }
+}
+// copies the picture to the clipboard, then the user pastes it into the WhatsApp chat
+async function copySheetImage(n){
   const m = monthChosen(); if (!m) return;
-  setStatus("جاري تجهيز PDF لـ " + n + "...");
-  const blob = await monthPdfBlob(n, m);
-  downloadBlob(blob, fileNameFor(n, m));
-  setStatus("محفوظ على الجهاز");
-  toast("اتحفظ الـ PDF، اضيفه في واتساب بـ 📎");
+  if (!navigator.clipboard || !window.ClipboardItem) { alert("المتصفح ده مش بيدعم النسخ. افتح الموقع من Safari"); return; }
+  setStatus("جاري تجهيز صورة " + n + "...");
+  try {
+    // the ClipboardItem is created straight from the tap; the picture is filled in when ready
+    await navigator.clipboard.write([new ClipboardItem({"image/png": sheetImageBlob(n, m)})]);
+    setStatus("محفوظ على الجهاز");
+    toast("اتنسخت صورة " + n + "، اعمل لصق في واتساب");
+  } catch(e) {
+    setStatus("ما قدرتش أنسخ الصورة");
+    alert("ما قدرتش أنسخ الصورة. اسمح للموقع بالكليبورد وجرب تاني");
+  }
 }
 function fileNameFor(n, m){ return `tatbeeq-${m}-${S.servants.indexOf(n) + 1}.pdf`; }
 function downloadBlob(blob, name){
@@ -999,10 +1004,9 @@ function downloadBlob(blob, name){
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
-// one row per servant: number, a button that opens WhatsApp with the text ready, and a tick once sent
+// one row per servant: a tick once sent, and a button that copies the month table as a picture
 function openSendList(){
   const m = monthChosen(); if (!m) return;
-  const phones = S.phones || {};
   const sent = (S.sent && S.sent[m]) || {};
   const done = S.servants.filter(n => sent[n]).length;
   $("pickerBox").innerHTML = `<b style="font-weight:500">إرسال تتميم ${arMonth(m)} ${yearOf(m)}</b>` +
@@ -1010,24 +1014,9 @@ function openSendList(){
     S.servants.map(n => `<div class="sendrow">` +
       `<input type="checkbox" data-sent="${esc(n)}" ${sent[n] ? "checked" : ""} title="اتبعت" style="width:auto">` +
       `<span class="sname">${esc(n)}</span>` +
-      `<input type="tel" inputmode="tel" placeholder="الرقم" value="${esc(phones[n] || "")}" data-phone="${esc(n)}">` +
-      `<button data-send="${esc(n)}" title="حفظ PDF">📄</button><button data-chat="${esc(n)}" title="فتح واتساب">💬</button></div>`).join("") +
+      `<button data-copy="${esc(n)}" title="نسخ كصورة">📋 نسخ الصورة</button></div>`).join("") +
     `<button id="pickCancel">إغلاق</button>`;
   $("picker").classList.remove("hidden");
-}
-// opens the servant's WhatsApp chat with a ready text, and saves the PDF to attach by hand
-function chatFor(n){
-  const m = monthChosen(); if (!m) return;
-  const num = (S.phones || {})[n];
-  if (!num) { alert("اكتب رقم " + n + " الأول"); return; }
-  const text = encodeURIComponent(waText(n, m));
-  window.open(`https://wa.me/${num}?text=${text}`, "_blank");
-  setStatus("جاري تجهيز PDF لـ " + n + "...");
-  monthPdfBlob(n, m).then(blob => {
-    downloadBlob(blob, fileNameFor(n, m));
-    setStatus("محفوظ على الجهاز");
-    toast("الـ PDF اتحفظ، اضيفه في المحادثة بـ 📎");
-  }).catch(() => setStatus("مش قادر أجهز الـ PDF دلوقتي"));
 }
 async function zipMonth(){
   const m = monthChosen(); if (!m) return;
