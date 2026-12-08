@@ -52,6 +52,10 @@ button.on{background:var(--green);color:#fff}
 .mv{padding:1px 6px;font-size:10px;margin-top:3px}
 #thT tr:first-child th{position:sticky;top:var(--hdrH,0px);z-index:3;background:var(--bg);box-shadow:0 2px 0 var(--border)}
 #thT tr:first-child th.sticky{z-index:4}
+.range{display:flex;gap:6px;align-items:center;flex-wrap:nowrap;margin-bottom:8px}
+.range input{min-width:0;flex:1}
+.range label{flex:0 0 auto}
+@media (max-width:699px){.allgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.allsel select{font-size:14px;padding:8px}}
 .sendrow{display:flex;gap:6px;align-items:center;margin:6px 0}
 .sendrow .sname{flex:1;font-size:14px}
 .sendrow input{width:130px;font-size:14px;padding:6px}
@@ -458,12 +462,38 @@ function showReport(n){
     return `<tr><td>${m}</td>` + items.map(i => `<td>${mt[i.k].ok} من ${mt[i.k].due}</td>`).join("") + `</tr>`;
   }).join("");
   const range = (fromD || toD) ? `من ${fromD || "البداية"} إلى ${toD || "النهاية"}` : "كل الأسابيع";
+  const wide = matchMedia("(min-width:700px)").matches;
+  const dateBar = `<div class="range"><label class="muted">من</label><input type="date" id="rFrom" value="${fromD}"><label class="muted">إلى</label><input type="date" id="rTo" value="${toD}"></div>`;
+  // phone: one card per week, same tiles as the main page
+  const weekCards = w.map(wk => {
+    const r = rec(wk, n);
+    const cells = items.map(i => {
+      const [cls, icon] = tileOf(i.s[r[i.k]].t);
+      return `<button class="tile ${cls}" data-n="${esc(n)}" data-k="${i.k}" data-wd="${esc(wk.date)}"><b>${icon}</b><i>${i.l}</i></button>`;
+    }).join("");
+    return `<div class="card"><div class="head"><span><b>${esc(wk.date)}</b></span></div><div class="grid">${cells}</div>` +
+      `<div class="extra"><label>تليفون<input type="number" min="0" value="${r.tel}" data-n="${esc(n)}" data-k="tel" data-wd="${esc(wk.date)}"></label>` +
+      `<label>زيارة<input type="number" min="0" value="${r.visit}" data-n="${esc(n)}" data-k="visit" data-wd="${esc(wk.date)}"></label>` +
+      `<label class="wide">ملاحظات<input value="${esc(r.note)}" data-n="${esc(n)}" data-k="note" data-wd="${esc(wk.date)}"></label></div></div>`;
+  }).join("");
+  const summaryRows = items.map(i => `<div class="orow"><span>${i.l}</span><b>${t[i.k].ok} من ${t[i.k].due} · ${pct(t[i.k])}</b></div>`).join("") +
+    `<div class="orow"><span>تليفون / زيارة / ملاحظات</span><b>${t.tel} / ${t.visit} / ${t.notes}</b></div>`;
+  const monthCards = Object.keys(months).sort().map(m => {
+    const mt = totals(n, months[m]);
+    return `<div class="card"><div class="head"><span><b>${m}</b></span></div>` +
+      items.map(i => `<div class="orow"><span>${i.l}</span><b>${mt[i.k].ok} من ${mt[i.k].due}</b></div>`).join("") + `</div>`;
+  }).join("");
+  const weeksPart = wide
+    ? `<div class="wrap"><table><thead><tr><th>التاريخ</th>${items.map(i=>`<th>${i.l}</th>`).join("")}<th>تليفون</th><th>زيارة</th><th>ملاحظات</th></tr></thead>` +
+      `<tbody>${rows}<tr><th>الإجمالي</th>${sumCells}<td>${t.tel}</td><td>${t.visit}</td><td>${t.notes}</td></tr></tbody></table></div>`
+    : `${weekCards}<div class="card"><h3 style="margin:0 0 6px;font-size:15px;font-weight:600">الإجمالي</h3>${summaryRows}</div>`;
+  const monthPart = wide
+    ? `<div class="wrap"><table><thead><tr><th>الشهر</th>${items.map(i=>`<th>${i.l}</th>`).join("")}</tr></thead><tbody>${monthRows}</tbody></table></div>`
+    : monthCards;
   $("reportBody").innerHTML =
-    `<h2>صفحة الخادم: ${esc(n)}</h2><div class="bar" style="margin-bottom:8px"><label class="muted">من</label><input type="date" id="rFrom" value="${fromD}"><label class="muted">إلى</label><input type="date" id="rTo" value="${toD}"></div><p class="muted">${range}</p>` +
-    `<div class="wrap"><table><thead><tr><th>التاريخ</th>${items.map(i=>`<th>${i.l}</th>`).join("")}<th>تليفون</th><th>زيارة</th><th>ملاحظات</th></tr></thead>` +
-    `<tbody>${rows}<tr><th>الإجمالي</th>${sumCells}<td>${t.tel}</td><td>${t.visit}</td><td>${t.notes}</td></tr></tbody></table></div>` +
-    `<h3 style="margin:14px 0 6px;font-size:16px;font-weight:500">حسب الشهر</h3>` +
-    `<div class="wrap"><table><thead><tr><th>الشهر</th>${items.map(i=>`<th>${i.l}</th>`).join("")}</tr></thead><tbody>${monthRows}</tbody></table></div>`;
+    `<h2>صفحة الخادم: ${esc(n)}</h2>${dateBar}<p class="muted">${range}</p>` +
+    weeksPart +
+    `<h3 style="margin:14px 0 6px;font-size:16px;font-weight:500">حسب الشهر</h3>` + monthPart;
   $("main").classList.add("hidden");
   $("setup").classList.add("hidden");
   const noteItems = (S.notes[n] || []).slice().reverse().map(x => `<li>${esc(x.date)} — ${esc(x.text)}</li>`).join("") || '<li class="muted">ما فيش ملاحظات</li>';
@@ -518,6 +548,8 @@ function tileOf(label){ return ST[label] || ["nr","·"]; }
 
 function renderCards(w, list){
   if (!list.length) { $("cardsView").innerHTML = '<p class="muted">ما فيش خدام مطابقين.</p>'; return; }
+  // servants with something still unrecorded this week come first (stable order otherwise)
+  list = [...list].sort((a, b) => (unrecorded(w, b).length > 0) - (unrecorded(w, a).length > 0));
   const allCard = `<div class="card allcard"><div class="head"><span class="nm">للكل</span></div><div class="allgrid">` +
     items.map(i => `<label class="allsel">${i.l}<select data-all="${i.k}"><option value="">—</option>` +
       i.s.map((s, idx) => `<option value="${idx}">${s.t}</option>`).join("") + `</select></label>`).join("") +
@@ -934,22 +966,14 @@ function monthChosen(){
   if (!monthWeeks(m).length) { alert("مفيش أسابيع في الشهر ده"); return null; }
   return m;
 }
+// saves the servant's PDF to the device; attaching it in WhatsApp is done by hand (📎)
 async function sendMonth(n){
   const m = monthChosen(); if (!m) return;
   setStatus("جاري تجهيز PDF لـ " + n + "...");
   const blob = await monthPdfBlob(n, m);
-  const name = fileNameFor(n, m);
+  downloadBlob(blob, fileNameFor(n, m));
   setStatus("محفوظ على الجهاز");
-  const file = new File([blob], name, {type: "application/pdf"});
-  if (navigator.canShare && navigator.canShare({files: [file]})) {
-    try { await navigator.share({files: [file], title: name}); return; }
-    catch(e) { if (e.name === "AbortError") return; }
-  }
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  toast("اتحفظ الـ PDF، اضيفه في واتساب بـ 📎");
 }
 function fileNameFor(n, m){ return `tatbeeq-${m}-${S.servants.indexOf(n) + 1}.pdf`; }
 function downloadBlob(blob, name){
@@ -965,21 +989,23 @@ function openSendList(){
   $("pickerBox").innerHTML = `<b style="font-weight:500">إرسال تتميم ${m}</b>` +
     S.servants.map(n => `<div class="sendrow"><span class="sname">${esc(n)}</span>` +
       `<input type="tel" inputmode="tel" placeholder="الرقم" value="${esc(phones[n] || "")}" data-phone="${esc(n)}">` +
-      `<button data-send="${esc(n)}" title="مشاركة">📤</button><button data-chat="${esc(n)}" title="فتح المحادثة">💬</button></div>`).join("") +
+      `<button data-send="${esc(n)}" title="حفظ PDF">📤</button><button data-chat="${esc(n)}" title="فتح المحادثة">💬</button></div>`).join("") +
     `<button id="pickCancel">إغلاق</button>`;
   $("picker").classList.remove("hidden");
 }
-// opens the servant's WhatsApp chat straight away and saves the PDF to Files to attach
+// opens the servant's WhatsApp chat with a ready text, and saves the PDF to attach by hand
 function chatFor(n){
   const m = monthChosen(); if (!m) return;
   const num = (S.phones || {})[n];
   if (!num) { alert("اكتب رقم " + n + " الأول"); return; }
-  window.open("https://wa.me/" + num, "_blank");
+  const text = encodeURIComponent(`تتميم شهر ${m} - ${n}`);
+  window.open(`https://wa.me/${num}?text=${text}`, "_blank");
   setStatus("جاري تجهيز PDF لـ " + n + "...");
   monthPdfBlob(n, m).then(blob => {
-    setStatus("محفوظ على الجهاز");
     downloadBlob(blob, fileNameFor(n, m));
-  });
+    setStatus("محفوظ على الجهاز");
+    toast("الـ PDF اتحفظ، اضيفه في المحادثة بـ 📎");
+  }).catch(() => setStatus("مش قادر أجهز الـ PDF دلوقتي"));
 }
 async function zipMonth(){
   const m = monthChosen(); if (!m) return;
