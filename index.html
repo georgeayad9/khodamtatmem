@@ -683,6 +683,8 @@ document.addEventListener("click", e => {
     return;
   }
   if (e.target.closest("#pickBack")) { openSendList(); return; }
+  if (e.target.closest("#sendPrev")) { sendIdx--; openSendList(); return; }
+  if (e.target.closest("#sendNext")) { sendIdx++; openSendList(); return; }
   const si = e.target.closest("[data-send-img]");
   if (si) { sendSheetImage(si.dataset.sendImg); return; }
   if (e.target.closest("#pickCancel") || e.target.id === "picker") { closePicker(); return; }
@@ -1014,19 +1016,35 @@ function downloadBlob(blob, name){
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
-// one row per servant: a tick once sent, and a button that sends the month picture
+// one servant at a time: progress, a preview of the month table, send, and previous/next
+let sendIdx = 0;
 function openSendList(){
   const m = monthChosen(); if (!m) return;
+  sendIdx = Math.max(0, Math.min(sendIdx, S.servants.length - 1));
+  const n = S.servants[sendIdx];
   const sent = (S.sent && S.sent[m]) || {};
-  const done = S.servants.filter(n => sent[n]).length;
-  $("pickerBox").innerHTML = `<b style="font-weight:500">إرسال تتميم ${arMonth(m)} ${yearOf(m)}</b>` +
-    `<div class="muted">اتبعت: ${done} من ${S.servants.length}</div>` +
-    S.servants.map(n => `<div class="sendrow">` +
-      `<input type="checkbox" data-sent="${esc(n)}" ${sent[n] ? "checked" : ""} title="اتبعت" style="width:auto">` +
-      `<span class="sname">${esc(n)}</span>` +
-      `<button class="primary" data-send-img="${esc(n)}">📤 إرسال</button></div>`).join("") +
+  const done = S.servants.filter(x => sent[x]).length;
+  const pct = Math.round(done / S.servants.length * 100);
+  $("pickerBox").innerHTML =
+    `<b style="font-weight:500">إرسال تتميم ${arMonth(m)} ${yearOf(m)}</b>` +
+    `<div class="muted" style="display:flex;justify-content:space-between"><span>${sendIdx + 1} من ${S.servants.length}</span><span>اتبعت ${done}</span></div>` +
+    `<div class="pbar"><i style="width:${pct}%"></i></div>` +
+    `<div style="font-size:18px;font-weight:500;text-align:center">${esc(n)}</div>` +
+    `<label class="bar" style="justify-content:center"><input type="checkbox" data-sent="${esc(n)}" ${sent[n] ? "checked" : ""} style="width:auto"> اتبعت</label>` +
+    `<div id="sendPreview" class="muted" style="text-align:center;padding:24px 0">جاري تجهيز المعاينة...</div>` +
+    `<button class="primary" data-send-img="${esc(n)}">إرسال الصورة</button>` +
+    `<div class="bar" style="justify-content:space-between"><button id="sendPrev" ${sendIdx === 0 ? "disabled" : ""}>السابق</button><button id="sendNext" ${sendIdx >= S.servants.length - 1 ? "disabled" : ""}>التالي</button></div>` +
     `<button id="pickCancel">إغلاق</button>`;
   $("picker").classList.remove("hidden");
+  sheetImageBlob(n, m).then(blob => {
+    // skip if the person already moved on or closed the sheet
+    if (S.servants[sendIdx] !== n || $("picker").classList.contains("hidden")) return;
+    const el = $("sendPreview");
+    if (el) el.outerHTML = `<img src="${URL.createObjectURL(blob)}" alt="" style="width:100%;border-radius:12px;border:0.5px solid var(--border)">`;
+  }).catch(() => {
+    const el = $("sendPreview");
+    if (el) el.textContent = "المعاينة مش متاحة دلوقتي، بس تقدر تبعت الصورة";
+  });
 }
 async function zipMonth(){
   const m = monthChosen(); if (!m) return;
