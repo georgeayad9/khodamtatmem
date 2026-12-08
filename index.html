@@ -682,9 +682,9 @@ document.addEventListener("click", e => {
     if (touched.length) toast("اتحوّلت تلقائي: " + touched.join("، "));
     return;
   }
-  if (e.target.closest("#saveAllPdf")) { closePicker(); zipMonth(); return; }
-  const cp = e.target.closest("[data-copy]");
-  if (cp) { closePicker(); copySheetImage(cp.dataset.copy); return; }
+  if (e.target.closest("#pickBack")) { openSendList(); return; }
+  const si = e.target.closest("[data-send-img]");
+  if (si) { sendSheetImage(si.dataset.sendImg); return; }
   if (e.target.closest("#pickCancel") || e.target.id === "picker") { closePicker(); return; }
   const mv = e.target.closest("[data-move]");
   if (mv) {
@@ -981,20 +981,30 @@ async function sheetImageBlob(n, m){
     return await new Promise(res => canvas.toBlob(res, "image/png"));
   } finally { box.remove(); }
 }
-// copies the picture to the clipboard, then the user pastes it into the WhatsApp chat
-async function copySheetImage(n){
+// message sent with the picture: تتميم- اسم الخادم- لشهر -اسم الشهر-رقم السنة
+function waText(n, m){ return `تتميم- ${n}- لشهر -${arMonth(m)}-${yearOf(m)}`; }
+// sends the servant's month picture through the phone's share sheet (pick WhatsApp there);
+// when sharing is not possible, the picture is shown so it can be saved to Photos
+async function sendSheetImage(n){
   const m = monthChosen(); if (!m) return;
-  if (!navigator.clipboard || !window.ClipboardItem) { alert("المتصفح ده مش بيدعم النسخ. افتح الموقع من Safari"); return; }
   setStatus("جاري تجهيز صورة " + n + "...");
-  try {
-    // the ClipboardItem is created straight from the tap; the picture is filled in when ready
-    await navigator.clipboard.write([new ClipboardItem({"image/png": sheetImageBlob(n, m)})]);
-    setStatus("محفوظ على الجهاز");
-    toast("اتنسخت صورة " + n + "، اعمل لصق في واتساب");
-  } catch(e) {
-    setStatus("ما قدرتش أنسخ الصورة");
-    alert("ما قدرتش أنسخ الصورة. اسمح للموقع بالكليبورد وجرب تاني");
+  const blob = await sheetImageBlob(n, m);
+  setStatus("محفوظ على الجهاز");
+  const file = new File([blob], `tatbeeq-${m}-${S.servants.indexOf(n) + 1}.png`, {type: "image/png"});
+  if (navigator.canShare && navigator.canShare({files: [file]})) {
+    closePicker();
+    try { await navigator.share({files: [file], text: waText(n, m)}); return; }
+    catch(e) { if (e.name === "AbortError") return; }
   }
+  showSheetImage(n, m, blob);
+}
+function showSheetImage(n, m, blob){
+  const url = URL.createObjectURL(blob);
+  $("pickerBox").innerHTML = `<b style="font-weight:500">${esc(waText(n, m))}</b>` +
+    `<p class="muted">اضغط مطوّل على الصورة واختار "إضافة إلى الصور"، وبعدين في واتساب 📎 > Photo Library</p>` +
+    `<img src="${url}" alt="" style="width:100%;border-radius:12px;border:1px solid var(--border)">` +
+    `<button id="pickBack">رجوع</button>`;
+  $("picker").classList.remove("hidden");
 }
 function fileNameFor(n, m){ return `tatbeeq-${m}-${S.servants.indexOf(n) + 1}.pdf`; }
 function downloadBlob(blob, name){
@@ -1004,17 +1014,17 @@ function downloadBlob(blob, name){
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
-// one row per servant: a tick once sent, and a button that copies the month table as a picture
+// one row per servant: a tick once sent, and a button that sends the month picture
 function openSendList(){
   const m = monthChosen(); if (!m) return;
   const sent = (S.sent && S.sent[m]) || {};
   const done = S.servants.filter(n => sent[n]).length;
   $("pickerBox").innerHTML = `<b style="font-weight:500">إرسال تتميم ${arMonth(m)} ${yearOf(m)}</b>` +
-    `<div class="bar"><span class="muted">اتبعت: ${done} من ${S.servants.length}</span><button id="saveAllPdf">حفظ كل الـ PDF (ZIP)</button></div>` +
+    `<div class="muted">اتبعت: ${done} من ${S.servants.length}</div>` +
     S.servants.map(n => `<div class="sendrow">` +
       `<input type="checkbox" data-sent="${esc(n)}" ${sent[n] ? "checked" : ""} title="اتبعت" style="width:auto">` +
       `<span class="sname">${esc(n)}</span>` +
-      `<button data-copy="${esc(n)}" title="نسخ كصورة">📋 نسخ الصورة</button></div>`).join("") +
+      `<button class="primary" data-send-img="${esc(n)}">📤 إرسال</button></div>`).join("") +
     `<button id="pickCancel">إغلاق</button>`;
   $("picker").classList.remove("hidden");
 }
