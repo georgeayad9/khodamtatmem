@@ -307,6 +307,7 @@ function ensureState(){
   if (!Array.isArray(S.weeks)) S.weeks = [];
   if (!S.notes || typeof S.notes !== "object") S.notes = {};
   if (!S.phones || typeof S.phones !== "object") S.phones = {};
+  if (!S.sent || typeof S.sent !== "object") S.sent = {};
   if (!S.weeks.length) S.weeks.push({date: today(), rec: {}});
   S.weeks.sort(byDate);
   S.weeks.forEach(w => {
@@ -681,6 +682,7 @@ document.addEventListener("click", e => {
     if (touched.length) toast("اتحوّلت تلقائي: " + touched.join("، "));
     return;
   }
+  if (e.target.closest("#saveAllPdf")) { closePicker(); zipMonth(); return; }
   const snd = e.target.closest("[data-send]");
   if (snd) { closePicker(); sendMonth(snd.dataset.send); return; }
   const chat = e.target.closest("[data-chat]");
@@ -708,6 +710,15 @@ document.addEventListener("click", e => {
 
 document.addEventListener("change", e => {
   const t = e.target;
+  if (t.dataset.sent) {
+    const m = $("monthSel").value;
+    S.sent = S.sent || {};
+    S.sent[m] = S.sent[m] || {};
+    S.sent[m][t.dataset.sent] = t.checked;
+    save(); markDirty();
+    openSendList();
+    return;
+  }
   if (t.dataset.phone) {
     let d = t.value.replace(/\D/g, "");
     if (d.startsWith("0")) d = "20" + d.slice(1);
@@ -927,6 +938,11 @@ $("printRep").onclick = () => {
 };
 
 /* ---------- monthly sheet per servant (PDF) ---------- */
+const AR_MONTHS = ["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
+function arMonth(m){ return AR_MONTHS[+m.slice(5, 7) - 1]; }
+function yearOf(m){ return m.slice(0, 4); }
+// the text that goes with each servant's PDF: تتميم- اسم الخادم- لشهر -اسم الشهر-رقم السنة
+function waText(n, m){ return `تتميم- ${n}- لشهر -${arMonth(m)}-${yearOf(m)}`; }
 function monthWeeks(m){ return S.weeks.filter(w => w.date.slice(0, 7) === m); }
 function sheetHtml(n, weeks, m){
   const t = totals(n, weeks);
@@ -983,13 +999,19 @@ function downloadBlob(blob, name){
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
+// one row per servant: number, a button that opens WhatsApp with the text ready, and a tick once sent
 function openSendList(){
   const m = monthChosen(); if (!m) return;
   const phones = S.phones || {};
-  $("pickerBox").innerHTML = `<b style="font-weight:500">إرسال تتميم ${m}</b>` +
-    S.servants.map(n => `<div class="sendrow"><span class="sname">${esc(n)}</span>` +
+  const sent = (S.sent && S.sent[m]) || {};
+  const done = S.servants.filter(n => sent[n]).length;
+  $("pickerBox").innerHTML = `<b style="font-weight:500">إرسال تتميم ${arMonth(m)} ${yearOf(m)}</b>` +
+    `<div class="bar"><span class="muted">اتبعت: ${done} من ${S.servants.length}</span><button id="saveAllPdf">حفظ كل الـ PDF (ZIP)</button></div>` +
+    S.servants.map(n => `<div class="sendrow">` +
+      `<input type="checkbox" data-sent="${esc(n)}" ${sent[n] ? "checked" : ""} title="اتبعت" style="width:auto">` +
+      `<span class="sname">${esc(n)}</span>` +
       `<input type="tel" inputmode="tel" placeholder="الرقم" value="${esc(phones[n] || "")}" data-phone="${esc(n)}">` +
-      `<button data-send="${esc(n)}" title="حفظ PDF">📤</button><button data-chat="${esc(n)}" title="فتح المحادثة">💬</button></div>`).join("") +
+      `<button data-send="${esc(n)}" title="حفظ PDF">📄</button><button data-chat="${esc(n)}" title="فتح واتساب">💬</button></div>`).join("") +
     `<button id="pickCancel">إغلاق</button>`;
   $("picker").classList.remove("hidden");
 }
@@ -998,7 +1020,7 @@ function chatFor(n){
   const m = monthChosen(); if (!m) return;
   const num = (S.phones || {})[n];
   if (!num) { alert("اكتب رقم " + n + " الأول"); return; }
-  const text = encodeURIComponent(`تتميم شهر ${m} - ${n}`);
+  const text = encodeURIComponent(waText(n, m));
   window.open(`https://wa.me/${num}?text=${text}`, "_blank");
   setStatus("جاري تجهيز PDF لـ " + n + "...");
   monthPdfBlob(n, m).then(blob => {
