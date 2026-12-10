@@ -10,18 +10,21 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="apple-touch-icon.png">
 <link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
 <title>متابعة الخدام</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <style>
-:root{--bg:#f5f6f8;--card:#fff;--text:#1d1d1f;--muted:#8e8e93;--border:#e5e5ea;--seg:#e9ebef;--green:#1d6f42;--red:#d64545;--ok:#e3f6ea;--okt:#1b7a3e;--no:#fde7e7;--not:#b3261e;--warn:#fff1cc;--warnt:#8a5a00;--na:#e8f0fe;--nat:#2456a6;--nr:#f0f1f4;--nrt:#9a9ca3}
-@media (prefers-color-scheme: dark){:root{--bg:#000;--card:#1c1c1e;--text:#f2f2f7;--muted:#8e8e93;--border:#2c2c2e;--seg:#2c2c2e;--green:#2e9e5b;--red:#ff453a;--ok:#17381f;--okt:#6fe39a;--no:#3d1c1c;--not:#ff8a85;--warn:#3d3117;--warnt:#ffd27a;--na:#17253d;--nat:#8ab6ff;--nr:#2c2c2e;--nrt:#6e6e73}}
+:root{--done:#1e8e3e;--miss:#d93025;--bg:#f5f6f8;--card:#fff;--text:#1d1d1f;--muted:#8e8e93;--border:#e5e5ea;--seg:#e9ebef;--green:#1d6f42;--red:#d64545;--ok:#e3f6ea;--okt:#1b7a3e;--no:#fde7e7;--not:#b3261e;--warn:#fff1cc;--warnt:#8a5a00;--na:#e8f0fe;--nat:#2456a6;--nr:#f0f1f4;--nrt:#9a9ca3}
+@media (prefers-color-scheme: dark){:root{--done:#2e9e5b;--miss:#e5524a;--bg:#000;--card:#1c1c1e;--text:#f2f2f7;--muted:#8e8e93;--border:#2c2c2e;--seg:#2c2c2e;--green:#2e9e5b;--red:#ff453a;--ok:#17381f;--okt:#6fe39a;--no:#3d1c1c;--not:#ff8a85;--warn:#3d3117;--warnt:#ffd27a;--na:#17253d;--nat:#8ab6ff;--nr:#2c2c2e;--nrt:#6e6e73}}
 *{box-sizing:border-box}
-body{font-family:-apple-system,system-ui,Tahoma,sans-serif;margin:0;padding:12px 12px 40px;background:var(--bg);color:var(--text)}
+body{font-family:'Tajawal',-apple-system,system-ui,Tahoma,sans-serif;margin:0;padding:12px 12px 40px;background:var(--bg);color:var(--text)}
 h2{margin:6px 0 10px;font-weight:700}
-button{font-family:inherit;font-size:14px;cursor:pointer;border:none;border-radius:10px;background:var(--card);color:var(--text);padding:8px 12px}
+button{font-family:inherit;font-size:15px;font-weight:700;cursor:pointer;border:none;border-radius:10px;background:var(--card);color:var(--text);padding:8px 12px}
 button.primary{background:var(--green);color:#fff}
 button.danger{background:var(--red);color:#fff}
 button:disabled{opacity:.35;cursor:default}
@@ -53,12 +56,12 @@ button.on{background:var(--green);color:#fff}
 #thT tr:first-child th{position:sticky;top:var(--hdrH,0px);z-index:3;background:var(--bg);box-shadow:0 2px 0 var(--border)}
 #thT tr:first-child th.sticky{z-index:4}
 .gcols{display:flex;flex-direction:column;gap:14px}
-.gcol{display:flex;flex-direction:column;gap:8px;background:var(--card);border-radius:12px;padding:10px;min-width:0}
+.gcol{display:flex;flex-direction:column;gap:8px;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:10px;min-width:0}
 .gcol+.gcol{border-top:2px solid var(--border-strong);padding-top:14px}
 .ghead{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;border-bottom:1px solid var(--border);padding-bottom:6px}
 .gt{font-size:18px;font-weight:700;color:var(--text)}
 .gc{font-size:13px;color:var(--muted)}
-.gcard{background:var(--bg);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px;color:var(--text)}
+.gcard{background:var(--seg);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:6px;color:var(--text)}
 .gname{font-size:16px;font-weight:700;color:var(--text)}
 .gstate{width:100%;text-align:center;padding:8px 10px;border-radius:8px;font-size:14px;font-weight:700}
 @media (min-width:700px){
@@ -167,7 +170,7 @@ input[type=number]{width:60px;padding:4px}
     </div>
     <div class="toolrow" style="justify-content:space-between">
       <span class="muted" id="count"></span>
-      <span class="bar"><button id="leftBtn">المتبقي فقط</button><button id="vSum">المجاميع</button><button id="undoBtn">تراجع</button><button id="menuBtn">المزيد</button></span>
+      <span class="bar"><button id="leftBtn">المتبقي فقط</button><button id="vSum">المجاميع</button><button id="groupsBtn">الفصول</button><button id="undoBtn">تراجع</button><button id="menuBtn">المزيد</button></span>
     </div>
     <div class="status" id="status">محفوظ على هذا الجهاز</div>
     <div id="menu" class="panel hidden">
@@ -178,7 +181,6 @@ input[type=number]{width:60px;padding:4px}
         <input type="month" id="monthSel">
         <button class="primary" id="sendMonth">إرسال التتميم</button>
         <button id="zipMonth">تحميل الكل PDF</button>
-        <button id="groupsBtn">الفصول والدروس</button>
         <button class="primary" id="exp">تصدير إكسيل</button>
       </div>
       <div class="bar">
@@ -446,21 +448,15 @@ function showGroups(){
   const lessonItem = items.find(i => i.k === "lesson");
   const eftqadItem = items.find(i => i.k === "eftqad");
   const stateOf = (n, item) => wk ? item.s[rec(wk, n)[item.k]].t : "";
-  const keep = n => {
-    if (groupFilter === "nolesson") return !lessonDone(stateOf(n, lessonItem));
-    if (groupFilter === "noeftqad") return stateOf(n, eftqadItem) !== "تم";
-    return true;
-  };
   const chips = groups.map(g => `<button class="${g === groupSel ? "primary" : ""}" data-grp="${esc(g)}">${esc(g)} (${S.groups[g].length})</button>`).join("");
-  const filt = (k, t) => `<button class="${groupFilter === k ? "primary" : ""}" data-gfilter="${k}">${t}</button>`;
   const dateOpts = dates.map(d => `<option value="${d}" ${d === groupDate ? "selected" : ""}>${d}</option>`).join("");
   const manage = groupManage && groupSel
     ? `<div class="card" style="margin:8px 0">${S.servants.map(n => `<label class="bar"><input type="checkbox" data-member="${esc(n)}" ${members.includes(n) ? "checked" : ""} style="width:auto"> ${esc(n)}</label>`).join("")}` +
       `<button id="grpDelete">حذف الفصل</button></div>` : "";
   const stateStyle = label => {
-    if (["تحضير", "إلقاء", "تم"].includes(label)) return "background:#1e8e3e;color:#fff;border:2px solid #1e8e3e";
-    if (["لم يتم", "غياب"].includes(label)) return "background:#d93025;color:#fff;border:2px solid #d93025";
-    return "background:transparent;color:var(--text);border:2px dashed #8a8a8a";
+    if (["تحضير", "إلقاء", "تم"].includes(label)) return "background:var(--done);color:#fff;border:2px solid var(--done)";
+    if (["لم يتم", "غياب"].includes(label)) return "background:var(--miss);color:#fff;border:2px solid var(--miss)";
+    return "background:var(--card);color:var(--text);border:2px dashed var(--muted)";
   };
   const stateBtn = (n, item, title) => {
     const label = stateOf(n, item);
@@ -470,7 +466,7 @@ function showGroups(){
     const all = S.groups[g];
     const lessonN = all.filter(n => lessonDone(stateOf(n, lessonItem))).length;
     const eftN = all.filter(n => stateOf(n, eftqadItem) === "تم").length;
-    const list = all.filter(keep);
+    const list = all;
     const body = list.length
       ? list.map(n => `<div class="gcard"><b class="gname">${esc(n)}</b>${stateBtn(n, lessonItem, "الدرس")}${stateBtn(n, eftqadItem, "الافتقاد")}</div>`).join("")
       : `<p class="muted">مفيش خدام مطابقين للفلتر.</p>`;
@@ -488,7 +484,6 @@ function showGroups(){
       ? `<div class="bar"><select id="grpDate">${dateOpts}</select><button id="grpManage">${groupManage ? "إغلاق الإدارة" : "إدارة الفصل"}</button></div>`
       : "") +
     manage +
-    `<div class="bar">${filt("all", "الكل")}${filt("nolesson", "لم يتم الدرس")}${filt("noeftqad", "لم يتم الافتقاد")}</div>` +
     cards;
   $("main").classList.add("hidden");
   $("setup").classList.add("hidden");
