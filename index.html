@@ -164,6 +164,7 @@ input[type=number]{width:60px;padding:4px}
         <input type="month" id="monthSel">
         <button class="primary" id="sendMonth">إرسال التتميم</button>
         <button id="zipMonth">تحميل الكل PDF</button>
+        <button id="groupsBtn">الفصول والدروس</button>
         <button class="primary" id="exp">تصدير إكسيل</button>
       </div>
       <div class="bar">
@@ -276,6 +277,9 @@ let fromD = "", toD = "";
 let view = "cards";
 let leftOnly = false;
 let reportName = "";
+// the report area shows either one servant ("servant") or the groups page ("groups")
+let reportMode = "servant";
+let groupSel = null, groupDate = "", groupFilter = "all", childOpen = null, groupManage = false;
 let undoStack = [];
 let prevSnap = "";
 
@@ -308,6 +312,9 @@ function ensureState(){
   if (!S.notes || typeof S.notes !== "object") S.notes = {};
   if (!S.phones || typeof S.phones !== "object") S.phones = {};
   if (!S.sent || typeof S.sent !== "object") S.sent = {};
+  if (!S.groups || typeof S.groups !== "object") S.groups = {};        // group name -> [servant names]
+  if (!S.lessonAtt || typeof S.lessonAtt !== "object") S.lessonAtt = {}; // date -> {servant: 0 none, 1 attended, 2 absent}
+  if (!S.children || typeof S.children !== "object") S.children = {};  // servant -> [{name, visits: [dates]}]
   if (!S.weeks.length) S.weeks.push({date: today(), rec: {}});
   S.weeks.sort(byDate);
   S.weeks.forEach(w => {
@@ -413,6 +420,64 @@ function undo(){
   toast("تم التراجع");
 }
 function closeMenu(){ $("menu").classList.add("hidden"); }
+
+// ---- الفصول والدروس: groups of servants, lesson attendance, and visits to their children ----
+const ATT_NAMES = ["لم يسجل", "حضر", "غاب"];
+function attOf(date, n){ return ((S.lessonAtt[date] || {})[n]) || 0; }
+function childVisited(n, date){ return (S.children[n] || []).filter(c => (c.visits || []).includes(date)).length; }
+function attStyle(a){
+  if (a === 1) return "background:var(--bg-success);color:var(--text-success)";
+  if (a === 2) return "background:var(--bg-danger);color:var(--text-danger)";
+  return "background:var(--bg-neutral);color:var(--text-secondary)";
+}
+function showGroups(){
+  reportMode = "groups";
+  const groups = Object.keys(S.groups);
+  if (!groupSel || !S.groups[groupSel]) groupSel = groups[0] || null;
+  const dates = S.weeks.map(w => w.date).sort().reverse();
+  if (!groupDate || !dates.includes(groupDate)) groupDate = dates[0] || "";
+  const members = groupSel ? S.groups[groupSel] : [];
+  const shown = members.filter(n => {
+    if (groupFilter === "absent") return attOf(groupDate, n) !== 1;
+    if (groupFilter === "nochild") { const k = (S.children[n] || []).length; return k > 0 && childVisited(n, groupDate) < k; }
+    return true;
+  });
+  const chips = groups.map(g => `<button class="${g === groupSel ? "primary" : ""}" data-grp="${esc(g)}">${esc(g)} (${S.groups[g].length})</button>`).join("");
+  const filt = (k, t) => `<button class="${groupFilter === k ? "primary" : ""}" data-gfilter="${k}">${t}</button>`;
+  const dateOpts = dates.map(d => `<option value="${d}" ${d === groupDate ? "selected" : ""}>${d}</option>`).join("");
+  const manage = groupManage && groupSel
+    ? `<div class="card" style="margin:8px 0">${S.servants.map(n => `<label class="bar"><input type="checkbox" data-member="${esc(n)}" ${members.includes(n) ? "checked" : ""} style="width:auto"> ${esc(n)}</label>`).join("")}` +
+      `<button id="grpDelete">حذف الفصل</button></div>` : "";
+  const rows = shown.map(n => {
+    const k = (S.children[n] || []).length;
+    const done = childVisited(n, groupDate);
+    return `<tr><th>${esc(n)}</th>` +
+      `<td><button data-lat="${esc(n)}" style="${attStyle(attOf(groupDate, n))}">${ATT_NAMES[attOf(groupDate, n)]}</button></td>` +
+      `<td><button data-child-open="${esc(n)}">${k ? done + " من " + k : "ما فيش أولاد"}</button></td></tr>`;
+  }).join("");
+  const table = shown.length
+    ? `<div class="wrap"><table><thead><tr><th>الخادم</th><th>الدرس</th><th>افتقاد الأولاد</th></tr></thead><tbody>${rows}</tbody></table></div>`
+    : `<p class="muted">${groupSel ? "مفيش خدام مطابقين للفلتر." : "اعمل فصل الأول بزرار + فصل جديد."}</p>`;
+  let kids = "";
+  if (childOpen && members.includes(childOpen)) {
+    const list = S.children[childOpen] || [];
+    kids = `<div class="card" style="margin-top:10px"><b style="font-weight:500">أولاد ${esc(childOpen)} — ${groupDate}</b>` +
+      list.map((c, i) => `<label class="bar"><input type="checkbox" data-child-visit="${esc(childOpen)}|${i}" ${(c.visits || []).includes(groupDate) ? "checked" : ""} style="width:auto"> ${esc(c.name)} <button data-child-del="${esc(childOpen)}|${i}">حذف</button></label>`).join("") +
+      `<input data-child-new="${esc(childOpen)}" placeholder="اسم ابن/مخدوم وإضغط Enter"></div>`;
+  }
+  $("reportBody").innerHTML =
+    `<h2>الفصول والدروس</h2>` +
+    `<div class="bar">${chips}<button id="grpAdd">+ فصل جديد</button></div>` +
+    (groupSel
+      ? `<div class="bar"><select id="grpDate">${dateOpts}</select><button id="grpManage">${groupManage ? "إغلاق الإدارة" : "إدارة الفصل"}</button></div>`
+      : "") +
+    manage +
+    `<div class="bar">${filt("all", "الكل")}${filt("absent", "لم يحضر")}${filt("nochild", "لم يفتقد أولاده")}</div>` +
+    table + kids;
+  $("main").classList.add("hidden");
+  $("setup").classList.add("hidden");
+  $("report").classList.remove("hidden");
+}
 function setView(v){
   view = v;
   try { localStorage.setItem(VIEWKEY, v); } catch(e) {}
@@ -441,6 +506,7 @@ function showMain(){
 }
 function showReport(n){
   reportName = n;
+  reportMode = "servant";
   const w = rangeWeeks();
   const t = totals(n);
   const rows = w.map(wk => {
@@ -537,7 +603,7 @@ function render(){
   if (sum) renderSum(list);
   else if (mv === "cards") renderCards(w, list);
   else renderTable(w, list);
-  if (!$("report").classList.contains("hidden")) showReport(reportName);
+  if (!$("report").classList.contains("hidden")) { if (reportMode === "groups") showGroups(); else showReport(reportName); }
 }
 
 const ST = {
@@ -683,6 +749,36 @@ document.addEventListener("click", e => {
     return;
   }
   if (e.target.closest("#pickBack")) { openSendList(); return; }
+  // groups page
+  const grpBtn = e.target.closest("[data-grp]");
+  if (grpBtn) { groupSel = grpBtn.dataset.grp; childOpen = null; showGroups(); return; }
+  const fBtn = e.target.closest("[data-gfilter]");
+  if (fBtn) { groupFilter = fBtn.dataset.gfilter; showGroups(); return; }
+  if (e.target.closest("#grpAdd")) {
+    const name = (prompt("اسم الفصل") || "").trim();
+    if (name && !S.groups[name]) { S.groups[name] = []; groupSel = name; save(); markDirty(); }
+    showGroups(); return;
+  }
+  if (e.target.closest("#grpManage")) { groupManage = !groupManage; showGroups(); return; }
+  if (e.target.closest("#grpDelete")) {
+    if (confirm(`تحذف الفصل "${groupSel}"؟ الخدام نفسهم مش هيتمسحوا.`)) { delete S.groups[groupSel]; groupSel = null; groupManage = false; save(); markDirty(); }
+    showGroups(); return;
+  }
+  const latBtn = e.target.closest("[data-lat]");
+  if (latBtn) {
+    const n = latBtn.dataset.lat;
+    S.lessonAtt[groupDate] = S.lessonAtt[groupDate] || {};
+    S.lessonAtt[groupDate][n] = (attOf(groupDate, n) + 1) % 3;
+    save(); markDirty(); showGroups(); return;
+  }
+  const coBtn = e.target.closest("[data-child-open]");
+  if (coBtn) { const n = coBtn.dataset.childOpen; childOpen = childOpen === n ? null : n; showGroups(); return; }
+  const cdBtn = e.target.closest("[data-child-del]");
+  if (cdBtn) {
+    const [n, i] = cdBtn.dataset.childDel.split("|");
+    (S.children[n] || []).splice(+i, 1);
+    save(); markDirty(); showGroups(); return;
+  }
   if (e.target.closest("#sendPrev")) { sendIdx--; openSendList(); return; }
   if (e.target.closest("#sendNext")) { sendIdx++; openSendList(); return; }
   const si = e.target.closest("[data-send-img]");
@@ -710,6 +806,34 @@ document.addEventListener("click", e => {
 
 document.addEventListener("change", e => {
   const t = e.target;
+  // groups page inputs
+  if (t.id === "grpDate") { groupDate = t.value; showGroups(); return; }
+  if (t.dataset.member) {
+    const n = t.dataset.member;
+    const g = S.groups[groupSel] || [];
+    S.groups[groupSel] = t.checked ? (g.includes(n) ? g : [...g, n]) : g.filter(x => x !== n);
+    save(); markDirty(); showGroups(); return;
+  }
+  if (t.dataset.childNew) {
+    const n = t.dataset.childNew, name = t.value.trim();
+    if (name) {
+      S.children[n] = S.children[n] || [];
+      S.children[n].push({name, visits: []});
+      save(); markDirty(); showGroups();
+    }
+    return;
+  }
+  if (t.dataset.childVisit) {
+    const [n, i] = t.dataset.childVisit.split("|");
+    const c = (S.children[n] || [])[+i];
+    if (c) {
+      c.visits = c.visits || [];
+      if (t.checked && !c.visits.includes(groupDate)) c.visits.push(groupDate);
+      if (!t.checked) c.visits = c.visits.filter(d => d !== groupDate);
+      save(); markDirty(); showGroups();
+    }
+    return;
+  }
   if (t.dataset.sent) {
     const m = $("monthSel").value;
     S.sent = S.sent || {};
@@ -1063,6 +1187,7 @@ async function zipMonth(){
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 $("sendMonth").onclick = () => { closeMenu(); openSendList(); };
+$("groupsBtn").onclick = () => { closeMenu(); showGroups(); };
 $("zipMonth").onclick = () => { closeMenu(); zipMonth(); };
 
 /* ---------- backup, import (merge or replace) ---------- */
