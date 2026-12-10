@@ -52,6 +52,11 @@ button.on{background:var(--green);color:#fff}
 .mv{padding:1px 6px;font-size:10px;margin-top:3px}
 #thT tr:first-child th{position:sticky;top:var(--hdrH,0px);z-index:3;background:var(--bg);box-shadow:0 2px 0 var(--border)}
 #thT tr:first-child th.sticky{z-index:4}
+.gcards{display:grid;grid-template-columns:1fr;gap:10px}
+@media (min-width:700px){.gcards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.gcard{background:var(--card);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:8px;color:var(--text)}
+.gname{font-size:17px;font-weight:600;color:var(--text)}
+.gstate{width:100%;text-align:center;padding:12px;border-radius:12px;font-size:15px;font-weight:600}
 .range{display:flex;gap:6px;align-items:center;flex-wrap:nowrap;margin-bottom:8px}
 .range input{min-width:0;flex:1}
 .range label{flex:0 0 auto}
@@ -443,17 +448,18 @@ function showGroups(){
   const manage = groupManage && groupSel
     ? `<div class="card" style="margin:8px 0">${S.servants.map(n => `<label class="bar"><input type="checkbox" data-member="${esc(n)}" ${members.includes(n) ? "checked" : ""} style="width:auto"> ${esc(n)}</label>`).join("")}` +
       `<button id="grpDelete">حذف الفصل</button></div>` : "";
-  const cell = (n, item) => {
-    const label = stateOf(n, item);
-    const [cls, icon] = tileOf(label);
-    return `<td><button class="dot ${cls}" data-n="${esc(n)}" data-k="${item.k}" data-wd="${esc(groupDate)}" title="${item.l}: ${label}">${icon}</button></td>`;
+  const stateStyle = label => {
+    if (["تحضير", "إلقاء", "تم"].includes(label)) return "background:var(--ok);color:var(--okt)";
+    if (["لم يتم", "غياب"].includes(label)) return "background:var(--no);color:var(--not)";
+    return "background:var(--nr);color:var(--text)";
   };
-  const rows = shown.map(n => `<tr><th>${esc(n)}</th>${cell(n, lessonItem)}${cell(n, eftqadItem)}</tr>`).join("");
-  const table = !wk
-    ? `<p class="muted">ما فيش أسبوع بالتاريخ ده.</p>`
-    : shown.length
-      ? `<div class="wrap"><table><thead><tr><th>الخادم</th><th>الدرس</th><th>الافتقاد</th></tr></thead><tbody>${rows}</tbody></table></div>`
-      : `<p class="muted">${groupSel ? "مفيش خدام مطابقين للفلتر." : "اعمل فصل الأول بزرار + فصل جديد."}</p>`;
+  const stateBtn = (n, item, title) => {
+    const label = stateOf(n, item);
+    return `<button class="gstate" style="${stateStyle(label)}" data-n="${esc(n)}" data-k="${item.k}" data-wd="${esc(groupDate)}">${title}: ${label}</button>`;
+  };
+  const cards = shown.length
+    ? `<div class="gcards">${shown.map(n => `<div class="gcard"><b class="gname">${esc(n)}</b>${stateBtn(n, lessonItem, "الدرس")}${stateBtn(n, eftqadItem, "الافتقاد")}</div>`).join("")}</div>`
+    : `<p class="muted">${!wk ? "ما فيش أسبوع بالتاريخ ده." : groupSel ? "مفيش خدام مطابقين للفلتر." : "اعمل فصل الأول بزرار + فصل جديد."}</p>`;
   $("reportBody").innerHTML =
     `<h2>الفصول والدروس</h2>` +
     `<div class="bar">${chips}<button id="grpAdd">+ فصل جديد</button></div>` +
@@ -462,7 +468,7 @@ function showGroups(){
       : "") +
     manage +
     `<div class="bar">${filt("all", "الكل")}${filt("nolesson", "لم يتم الدرس")}${filt("noeftqad", "لم يتم الافتقاد")}</div>` +
-    table;
+    cards;
   $("main").classList.add("hidden");
   $("setup").classList.add("hidden");
   $("report").classList.remove("hidden");
