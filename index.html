@@ -56,6 +56,8 @@ button.on{background:var(--green);color:#fff}
 #thT tr:first-child th{position:sticky;top:var(--hdrH,0px);z-index:3;background:var(--bg);box-shadow:0 2px 0 var(--border)}
 #thT tr:first-child th.sticky{z-index:4}
 .gcols{display:flex;flex-direction:column;gap:14px}
+.gtitle{display:flex;align-items:center;gap:8px;min-width:0}
+.gren{font-size:12px;font-weight:700;padding:3px 8px;border-radius:6px;background:var(--seg);color:var(--muted)}
 .gcol{display:flex;flex-direction:column;gap:8px;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:10px;min-width:0}
 .gcol+.gcol{border-top:2px solid var(--border-strong);padding-top:14px}
 .ghead{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;border-bottom:1px solid var(--border);padding-bottom:6px}
@@ -65,9 +67,11 @@ button.on{background:var(--green);color:#fff}
 .gname{font-size:16px;font-weight:700;color:var(--text)}
 .gstate{width:100%;text-align:center;padding:8px 10px;border-radius:8px;font-size:14px;font-weight:700}
 @media (min-width:700px){
-  .gcols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
-  .gcol{max-width:440px}
+  .gcols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start;max-width:900px;margin:0 auto}
   .gcol+.gcol{border-top:none;padding-top:10px}
+}
+@media (min-width:1000px){
+  .gcols{grid-template-columns:repeat(3,minmax(0,1fr));max-width:1000px}
 }
 .range{display:flex;gap:6px;align-items:center;flex-wrap:nowrap;margin-bottom:8px}
 .range input{min-width:0;flex:1}
@@ -470,7 +474,7 @@ function showGroups(){
     const body = list.length
       ? list.map(n => `<div class="gcard"><b class="gname">${esc(n)}</b>${stateBtn(n, lessonItem, "الدرس")}${stateBtn(n, eftqadItem, "الافتقاد")}</div>`).join("")
       : `<p class="muted">مفيش خدام مطابقين للفلتر.</p>`;
-    return `<section class="gcol"><div class="ghead"><b class="gt">${esc(g)}</b><span class="gc">الدرس ${lessonN}/${all.length} · الافتقاد ${eftN}/${all.length}</span></div>${body}</section>`;
+    return `<section class="gcol"><div class="ghead"><span class="gtitle"><b class="gt">${esc(g)}</b><button class="gren" data-rename="${esc(g)}">تغيير الاسم</button></span><span class="gc">الدرس ${lessonN}/${all.length} · الافتقاد ${eftN}/${all.length}</span></div>${body}</section>`;
   };
   const cards = !wk
     ? `<p class="muted">ما فيش أسبوع بالتاريخ ده.</p>`
@@ -766,6 +770,22 @@ document.addEventListener("click", e => {
   if (grpBtn) { groupSel = grpBtn.dataset.grp; showGroups(); return; }
   const fBtn = e.target.closest("[data-gfilter]");
   if (fBtn) { groupFilter = fBtn.dataset.gfilter; showGroups(); return; }
+  const ren = e.target.closest("[data-rename]");
+  if (ren) {
+    const old = ren.dataset.rename;
+    const name = (prompt("الاسم الجديد للفصل", old) || "").trim();
+    if (name && name !== old && !S.groups[name]) {
+      // keep the same order of groups
+      const next = {};
+      Object.keys(S.groups).forEach(g => { next[g === old ? name : g] = S.groups[g]; });
+      S.groups = next;
+      if (groupSel === old) groupSel = name;
+      save(); markDirty();
+    } else if (name && S.groups[name] && name !== old) {
+      alert("فيه فصل بنفس الاسم ده.");
+    }
+    showGroups(); return;
+  }
   if (e.target.closest("#grpAdd")) {
     const name = (prompt("اسم الفصل") || "").trim();
     if (name && !S.groups[name]) { S.groups[name] = []; groupSel = name; save(); markDirty(); }
