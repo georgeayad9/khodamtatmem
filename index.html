@@ -56,6 +56,13 @@ button.on{background:var(--green);color:#fff}
 #thT tr:first-child th{position:sticky;top:var(--hdrH,0px);z-index:3;background:var(--bg);box-shadow:0 2px 0 var(--border)}
 #thT tr:first-child th.sticky{z-index:4}
 .gcols{display:flex;flex-direction:column;gap:14px}
+#radial{position:fixed;width:200px;height:200px;z-index:60}
+#radial .rslot,#radial .rhub{position:absolute;width:72px;height:40px;border-radius:10px;padding:0;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(0,0,0,.2)}
+#radial .t{left:64px;top:0}
+#radial .l{left:0;top:80px}
+#radial .r{left:128px;top:80px}
+#radial .b{left:64px;top:160px}
+#radial .rhub{left:64px;top:80px;border:2px solid var(--text)}
 .gtitle{display:flex;align-items:center;gap:8px;min-width:0}
 .gren{font-size:12px;font-weight:700;padding:3px 8px;border-radius:6px;background:var(--seg);color:var(--muted)}
 .gcol{display:flex;flex-direction:column;gap:8px;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:10px;min-width:0}
@@ -708,19 +715,48 @@ function addNote(n){
 }
 
 /* ---------- picker (long press or right click) ---------- */
-function openPicker(n, k, wd){
+function closePicker(){ $("picker").classList.add("hidden"); }
+
+/* ---------- radial status picker (hover on laptop, tap on phone) ---------- */
+let radialFor = null, radialTimer = null, radialSuppress = false;
+const RSLOTS = {1:["t"], 2:["t","b"], 3:["t","l","b"], 4:["t","l","r","b"]};
+const RCOLOR = {ok:["#1e8e3e","#fff"], no:["#d93025","#fff"], na:["#3b78c4","#fff"], warn:["#f5b400","#1d1d1f"]};
+function rStyle(label){
+  const c = tileOf(label)[0];
+  if (!RCOLOR[c]) return "background:var(--card);color:var(--text);border:2px dashed var(--muted)";
+  const [bg, fg] = RCOLOR[c];
+  return `background:${bg};color:${fg};border:2px solid ${bg}`;
+}
+function ensureRadial(){
+  let el = document.getElementById("radial");
+  if (!el) { el = document.createElement("div"); el.id = "radial"; el.className = "hidden"; document.body.appendChild(el); }
+  return el;
+}
+function closeRadial(){
+  const el = document.getElementById("radial");
+  if (el) el.classList.add("hidden");
+  radialFor = null;
+  clearTimeout(radialTimer);
+}
+function openRadial(b){
+  const n = b.dataset.n, k = b.dataset.k, wd = b.dataset.wd || "";
+  const el = ensureRadial();
+  if (radialFor && radialFor.n === n && radialFor.k === k && radialFor.wd === wd && !el.classList.contains("hidden")) return;
   const w = weekFor(wd);
   const it = items.find(i => i.k === k);
-  const curVal = rec(w, n)[k];
-  $("pickerBox").innerHTML =
-    `<b style="font-weight:500">${esc(n)} — ${it.l}</b>` +
-    `<div class="opts">${it.s.map((s, idx) =>
-      `<button class="opt ${tileOf(s.t)[0]}${idx===curVal?" cur":""}" data-pick="${idx}" data-n="${esc(n)}" data-k="${k}" data-wd="${esc(wd || "")}">${tileOf(s.t)[1]} ${s.t}</button>`
-    ).join("")}</div>` +
-    `<button id="pickCancel">إلغاء</button>`;
-  $("picker").classList.remove("hidden");
+  const cur = rec(w, n)[k];
+  const others = it.s.map((s, idx) => idx).filter(idx => idx !== cur).slice(0, 4);
+  const slots = RSLOTS[others.length] || [];
+  const opt = (idx, pos) => `<button class="rslot ${pos}" data-ropt="${idx}" data-n="${esc(n)}" data-k="${k}" data-wd="${esc(wd)}" style="${rStyle(it.s[idx].t)}">${esc(it.s[idx].t)}</button>`;
+  el.innerHTML = others.map((idx, i) => opt(idx, slots[i])).join("") +
+    `<div class="rhub" data-rhub style="${rStyle(it.s[cur].t)}">${esc(it.s[cur].t)}</div>`;
+  const r = b.getBoundingClientRect();
+  el.style.left = Math.min(Math.max(8, r.left + r.width / 2 - 100), innerWidth - 208) + "px";
+  el.style.top = Math.min(Math.max(8, r.top + r.height / 2 - 100), innerHeight - 208) + "px";
+  el.classList.remove("hidden");
+  radialFor = {n, k, wd};
 }
-function closePicker(){ $("picker").classList.add("hidden"); }
+window.addEventListener("scroll", closeRadial, {passive: true});
 
 /* ---------- taps and changes ---------- */
 function weekFor(wd){ return (wd && S.weeks.find(x => x.date === wd)) || S.weeks[cur]; }
@@ -734,24 +770,43 @@ function tapState(n, k, wd){
   if (touched.length) toast("اتحوّلت تلقائي: " + touched.join("، "));
 }
 
-let pressTimer = null, longFired = false;
-document.addEventListener("pointerdown", e => {
-  const b = e.target.closest("button[data-k][data-n]");
-  if (!b) return;
-  longFired = false;
-  pressTimer = setTimeout(() => { longFired = true; openPicker(b.dataset.n, b.dataset.k, b.dataset.wd); }, 500);
-});
-["pointerup","pointerleave","pointercancel"].forEach(ev =>
-  document.addEventListener(ev, () => clearTimeout(pressTimer))
-);
 document.addEventListener("contextmenu", e => {
   const b = e.target.closest("button[data-k][data-n]");
   if (!b) return;
   e.preventDefault();
-  openPicker(b.dataset.n, b.dataset.k, b.dataset.wd);
+  openRadial(b);
+});
+document.addEventListener("pointerover", e => {
+  if (e.pointerType !== "mouse") return;
+  if (radialSuppress) return;
+  const b = e.target.closest("button[data-k][data-n]");
+  if (b) { clearTimeout(radialTimer); openRadial(b); return; }
+  if (e.target.closest("#radial")) clearTimeout(radialTimer);
+});
+document.addEventListener("pointerout", e => {
+  if (e.pointerType !== "mouse") return;
+  if (e.target.closest && e.target.closest("button[data-k][data-n], #radial")) radialSuppress = false;
+  const to = e.relatedTarget;
+  if (to && to.closest && to.closest("#radial, button[data-k][data-n]")) return;
+  if (e.target.closest && e.target.closest("button[data-k][data-n], #radial")) radialTimer = setTimeout(closeRadial, 250);
 });
 
 document.addEventListener("click", e => {
+  const ro = e.target.closest("[data-ropt]");
+  if (ro) {
+    const w = weekFor(ro.dataset.wd);
+    const r = rec(w, ro.dataset.n);
+    const idx = +ro.dataset.ropt;
+    r[ro.dataset.k] = idx;
+    const touched = cascade(w, ro.dataset.n, ro.dataset.k, idx);
+    closeRadial();
+    radialSuppress = true; // stay closed until the pointer leaves, even after the re-render
+    changed();
+    if (touched.length) toast("اتحوّلت تلقائي: " + touched.join("، "));
+    return;
+  }
+  if (e.target.closest("[data-rhub]")) return;
+  if (!e.target.closest("#radial, button[data-k][data-n]")) closeRadial();
   const pick = e.target.closest("[data-pick]");
   if (pick) {
     const w = weekFor(pick.dataset.wd);
@@ -815,10 +870,7 @@ document.addEventListener("click", e => {
   const nm = e.target.closest(".nm");
   if (nm && nm.dataset.n) { showReport(nm.dataset.n); return; }
   const b = e.target.closest("button[data-k][data-n]");
-  if (b) {
-    if (longFired) { longFired = false; return; }
-    tapState(b.dataset.n, b.dataset.k, b.dataset.wd);
-  }
+  if (b) openRadial(b);
 });
 
 document.addEventListener("change", e => {
