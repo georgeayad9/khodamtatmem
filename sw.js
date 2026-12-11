@@ -1,5 +1,5 @@
 // Offline support: keeps the app shell in cache so it opens without internet.
-const CACHE = "tatbeeq-v5";
+const CACHE = "tatbeeq-v6";
 const SHELL = ["./", "./index.html", "./manifest.json", "./apple-touch-icon.png",
   "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"];
 
